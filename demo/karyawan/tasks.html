@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html data-demo="tasks" lang="en">
+
+<head>
+<script src="../data.js"></script>
+<script src="../demo.js"></script>
+    <meta charset="UTF-8" />
+    <title>Sistem E-Meeting - Nusantara Group</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-header" content="X-CSRF-TOKEN">
+    <meta name="csrf-token" content="1969379be4186e850d256e6e44efbb3e">
+    <link href="../assets/images/default-icon.svg" rel="icon">
+    <link rel="manifest" href="../assets/site.webmanifest">
+
+    <link rel="stylesheet" href="../assets/css/main.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script><script>DEMO.jq()</script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Global Same-Origin CSRF Header Protection for fetch() and jQuery $.ajax()
+        window.CSRF_HEADER = "";
+        window.CSRF_TOKEN = "";
+        (function() {
+            const unsafeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+            const loginUrl = "../index.html";
+            const pingUrl = "notifications/unread-count";
+
+            // 401 = sesi habis. POST saat sesi habis ditolak CSRF lebih dulu (403), jadi pastikan lewat ping.
+            function checkSessionAlive(status) {
+                if (status === 401) {
+                    window.location.href = loginUrl;
+                    return;
+                }
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', pingUrl);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.onload = function() {
+                    if (xhr.status === 401) window.location.href = loginUrl;
+                };
+                xhr.send();
+            }
+            if (typeof window.fetch === 'function') {
+                const _origFetch = window.fetch.bind(window);
+                window.fetch = function(input, init) {
+                    init = init ? Object.assign({}, init) : {};
+                    const method = String(init.method || (input && input.method) || 'GET').toUpperCase();
+                    let sameOrigin = false;
+                    try {
+                        const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                        const target = new URL(rawUrl, window.location.href);
+                        sameOrigin = target.origin === window.location.origin;
+                        if (sameOrigin) {
+                            const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined) || {});
+                            if (unsafeMethods.includes(method) && window.CSRF_TOKEN && !headers.has(window.CSRF_HEADER)) {
+                                headers.set(window.CSRF_HEADER, window.CSRF_TOKEN);
+                            }
+                            if (!headers.has('X-Requested-With')) {
+                                headers.set('X-Requested-With', 'XMLHttpRequest');
+                            }
+                            init.headers = headers;
+                        }
+                    } catch (e) {}
+                    return _origFetch(input, init).then(function(res) {
+                        if (sameOrigin && (res.status === 401 || (res.status === 403 && unsafeMethods.includes(method)))) {
+                            checkSessionAlive(res.status);
+                        }
+                        return res;
+                    });
+                };
+            }
+            if (typeof window.jQuery !== 'undefined') {
+                window.jQuery(document).ajaxError(function(event, xhr, settings) {
+                    const method = String((settings && settings.type) || 'GET').toUpperCase();
+                    if (!settings.crossDomain && (xhr.status === 401 || (xhr.status === 403 && unsafeMethods.includes(method)))) {
+                        checkSessionAlive(xhr.status);
+                    }
+                });
+                window.jQuery.ajaxSetup({
+                    beforeSend: function(xhr, settings) {
+                        const method = String((settings && settings.type) || 'GET').toUpperCase();
+                        if (unsafeMethods.includes(method) && !settings.crossDomain && window.CSRF_TOKEN) {
+                            xhr.setRequestHeader(window.CSRF_HEADER, window.CSRF_TOKEN);
+                        }
+                    }
+                });
+            }
+        })();
+
+        // Cegah SweetAlert2 merusak tinggi/scroll Bootstrap Modal saat alert muncul & ditutup (terutama di Android)
+        if (typeof Swal !== 'undefined') {
+            const _origSwalFire = Swal.fire.bind(Swal);
+            Swal.fire = function(opts, ...rest) {
+                if (opts && typeof opts === 'object') {
+                    const hasOpenModal = !!document.querySelector('.modal.show');
+                    const userDidClose = opts.didClose;
+                    opts = Object.assign({
+                        heightAuto: false,
+                        scrollbarPadding: !hasOpenModal
+                    }, opts, {
+                        didClose: () => {
+                            if (typeof userDidClose === 'function') userDidClose();
+                            const openModal = document.querySelector('.modal.show');
+                            if (openModal) {
+                                document.body.classList.add('modal-open');
+                                document.body.style.overflow = 'hidden';
+                                openModal.scrollLeft = 0;
+                            }
+                        }
+                    });
+                }
+                return _origSwalFire(opts, ...rest);
+            };
+        }
+    </script>
+
+    <style>
+        /* Jaga agar SweetAlert2 & konten lebar tidak menyebabkan modal geser/terpotong di Android */
+        html.swal2-height-auto,
+        body.swal2-height-auto {
+            height: 100% !important;
+        }
+
+        .modal,
+        .modal-content,
+        .modal-body {
+            max-width: 100%;
+            overflow-x: hidden !important;
+        }
+
+        .modal-header {
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .modal-header > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        /* Pastikan modal-dialog-scrollable tetap bisa discroll saat .modal-content berisi <form> */
+        .modal-dialog-scrollable .modal-content > form {
+            display: flex;
+            flex-direction: column;
+            max-height: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .modal-dialog-scrollable .modal-body {
+            overflow-y: auto !important;
+            min-height: 0;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Custom tweaks to integrate FullCalendar and DataTables with InApp */
+        html {
+            height: 100%;
+        }
+
+        body {
+            min-height: 100%;
+            background-color: #f8fafc;
+            color: #171717;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .content {
+            background-color: #f8fafc;
+            min-height: 100vh;
+            padding-top: 60px;
+            padding-bottom: 75px !important;
+            /* Safe clearance so scrolling content is never blocked by fixed bottom bar */
+            margin-left: 240px;
+            transition: margin-left .3s;
+            box-sizing: border-box;
+        }
+
+        .content.full {
+            margin-left: 60px !important;
+        }
+
+        .footer {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            left: 240px;
+            z-index: 1020;
+            background-color: #ffffff;
+            border-top: 1px solid #e5e5e5;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.03);
+            transition: left .3s ease;
+        }
+
+        .footer.full {
+            left: 60px !important;
+        }
+
+        @media (max-width: 991.98px) {
+            .content {
+                margin-left: 0 !important;
+            }
+
+            .footer {
+                left: 0 !important;
+            }
+        }
+
+        .card {
+            border: 1px solid #e5e5e5;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            border-radius: 0.5rem;
+        }
+
+        .card-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .form-control,
+        .form-select {
+            border: 1px solid #e5e5e5;
+            border-radius: 0.375rem;
+            min-height: 40px;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: #E66239;
+            box-shadow: 0 0 0 3px rgba(230, 98, 57, 0.15);
+        }
+
+        .btn-navy {
+            background-color: #E66239;
+            border-color: #E66239;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        .btn-navy:hover,
+        .btn-navy:focus {
+            background-color: #d45229;
+            border-color: #d45229;
+            color: #ffffff;
+        }
+
+        .btn-outline-custom {
+            border: 1px solid #e5e5e5;
+            background: #ffffff;
+            color: #404040;
+            font-weight: 500;
+        }
+
+        .btn-outline-custom:hover {
+            background: #f5f5f5;
+            color: #171717;
+            border-color: #d4d4d4;
+        }
+
+        /* FullCalendar in InApp */
+        .fc .fc-toolbar-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #171717;
+        }
+
+        .fc .fc-button-primary {
+            background-color: #ffffff;
+            color: #525252;
+            border: 1px solid #e5e5e5;
+            font-weight: 500;
+            font-size: 0.8rem;
+            box-shadow: none !important;
+        }
+
+        .fc .fc-button-primary:hover,
+        .fc .fc-button-primary.fc-button-active {
+            background-color: rgba(230, 98, 57, 0.095) !important;
+            color: #E66239 !important;
+            border-color: rgba(230, 98, 57, 0.3) !important;
+        }
+
+        .fc-event {
+            border-radius: 4px;
+            padding: 2px 5px;
+            font-size: 0.775rem;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Global Page Transition Loader Overlay */
+        .page-loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999999;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .page-loader-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all;
+        }
+
+        .loader-card {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            padding: 1.25rem 1.75rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 160px;
+        }
+
+        .loader-spinner-ring {
+            width: 38px;
+            height: 38px;
+            border: 3.5px solid rgba(230, 98, 57, 0.18);
+            border-top-color: #E66239;
+            border-radius: 50%;
+            animation: loaderRingSpin 0.75s linear infinite;
+            margin-bottom: 0.5rem;
+        }
+
+        @keyframes loaderRingSpin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+<style>
+#demoBar{position:fixed;left:0;right:0;bottom:0;z-index:1040;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 16px;background:#0f172a;color:#cbd5e1;font-size:.85rem;font-family:Poppins,system-ui,sans-serif}
+#demoBar b{color:#fff}#demoBar .acts{display:flex;gap:6px;flex-shrink:0}
+#demoBar a,#demoBar button{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px solid #64748b;border-radius:8px;background:none;color:#fff;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+#demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
+#demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
+body{padding-bottom:52px!important}
+.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
+@media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
+</style>
+</head>
+
+<body>
+    <!-- Global Page Navigation Loader Overlay -->
+    <div id="pageLoader" class="page-loader-overlay">
+        <div class="loader-card loader-content text-center">
+            <div class="mb-2">
+                <img src="../assets/images/default-logo.svg" alt="Nusantara Group" style="max-height: 40px; object-fit: contain;">
+            </div>
+            <div class="loader-spinner-ring mb-2"></div>
+            <div class="loader-brand fw-bold mb-1" style="color: #E66239; letter-spacing: -0.01em; font-size: 0.95rem;">
+                Nusantara Group            </div>
+            <div class="loader-text text-secondary small" style="font-size: 0.75rem;">
+                Memuat sistem...            </div>
+        </div>
+    </div>
+
+    <div id="overlay" class="overlay"></div>
+
+    <style>
+    .dropdown-menu-notif {
+        width: 380px;
+        max-width: 92vw;
+        border-radius: 14px !important;
+        border: 1px solid rgba(0, 0, 0, 0.08) !important;
+        box-shadow: 0 12px 35px -4px rgba(0, 0, 0, 0.15), 0 4px 12px -2px rgba(0, 0, 0, 0.06) !important;
+        overflow: hidden;
+    }
+
+    .notif-item-link {
+        transition: background-color 0.15s ease-in-out;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .notif-item-link:hover {
+        background-color: #f8fafc !important;
+    }
+
+    .notif-item-unread {
+        background-color: rgba(230, 98, 57, 0.035) !important;
+    }
+
+    @media (max-width: 575.98px) {
+        .dropdown-menu-notif {
+            position: fixed !important;
+            inset: auto !important;
+            top: 54px !important;
+            left: 8px !important;
+            right: 8px !important;
+            width: auto !important;
+            max-width: none !important;
+            transform: none !important;
+            margin: 0 !important;
+            border-radius: 14px !important;
+            box-shadow: 0 12px 35px -4px rgba(0, 0, 0, 0.25) !important;
+            z-index: 1060 !important;
+        }
+    }
+</style>
+<!-- TOPBAR -->
+<nav id="topbar" class="navbar bg-white border-bottom fixed-top topbar px-3">
+    <button id="toggleBtn" class="d-none d-lg-inline-flex btn btn-light btn-icon btn-sm ">
+        <i class="ti ti-layout-sidebar-left-expand"></i>
+    </button>
+
+    <!-- MOBILE -->
+    <button id="mobileBtn" class="btn btn-light btn-icon btn-sm d-lg-none me-2">
+        <i class="ti ti-layout-sidebar-left-expand"></i>
+    </button>
+    <div class="ms-auto">
+        <!-- Navbar nav -->
+        <ul class="list-unstyled d-flex align-items-center mb-0 gap-1">
+            <!-- Pages link -->
+
+            <!-- Bell Notification Icon -->
+            <li class="dropdown me-1 position-relative">
+                <a class="position-relative btn-icon btn-sm btn-light btn rounded-circle d-inline-flex align-items-center justify-content-center"
+                    id="dropdownNotif" data-bs-toggle="dropdown" aria-expanded="false" href="#" role="button" title="Notifikasi" style="width: 34px; height: 34px;">
+                    <i class="ti ti-bell text-secondary fs-5"></i>
+                    <span id="topbarNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size: 0.65rem; padding: 0.25em 0.45em; margin-top: 6px; margin-left: -8px;">
+                        0
+                    </span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end dropdown-menu-notif shadow border-0 mt-2 p-0" aria-labelledby="dropdownNotif">
+                    <!-- Dropdown Header -->
+                    <div class="d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom bg-white" style="min-height: 50px;">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar avatar-xs rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">
+                                <i class="ti ti-bell fs-6"></i>
+                            </div>
+                            <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.925rem;">Notifikasi</h6>
+                            <span id="topbarHeaderUnreadTag" class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 d-none" style="font-size: 0.65rem;">
+                                0 baru                            </span>
+                        </div>
+                        <a href="javascript:void(0)" id="topbarMarkAllRead" class="small text-decoration-none text-muted d-inline-flex align-items-center gap-1 flex-shrink-0 ms-2" style="font-size: 0.75rem;">
+                            <i class="ti ti-checks text-primary"></i> Tandai semua dibaca                        </a>
+                    </div>
+
+                    <!-- Dropdown List -->
+                    <ul class="list-unstyled p-0 m-0" id="topbarNotifList" style="max-height: 360px; overflow-y: auto;">
+                        <li class="p-4 text-center text-muted small">
+                            <span class="spinner-border spinner-border-sm me-2 text-primary"></span> Memuat sistem...                        </li>
+                    </ul>
+
+                    <!-- Dropdown Footer -->
+                    <div class="p-3 border-top bg-light bg-opacity-50 text-center">
+                        <a href="./inbox.html" class="btn btn-sm btn-light border text-primary fw-semibold w-100 py-1.5 d-flex align-items-center justify-content-center gap-2 rounded-3 shadow-xs" style="font-size: 0.825rem;">
+                            <span>Buka Kotak Masuk Lengkap</span>
+                            <i class="ti ti-arrow-right fs-6"></i>
+                        </a>
+                    </div>
+                </div>
+            </li>
+
+                        <li class="dropdown me-1">
+                <button class="btn btn-sm btn-light border d-inline-flex align-items-center gap-2 px-2.5 py-1.5 rounded-3" type="button" id="dropdownLang" data-bs-toggle="dropdown" aria-expanded="false" title="Pilih Bahasa">
+                                            <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480" style="vertical-align: middle;">
+                            <path fill="#e70011" d="M0 0h640v240H0z" />
+                            <path fill="#ffffff" d="M0 240h640v240H0z" />
+                        </svg>
+                        <span class="small fw-semibold text-dark">ID</span>
+                                        <i class="ti ti-chevron-down text-muted" style="font-size: 0.75rem;"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2 py-1" aria-labelledby="dropdownLang" style="min-width: 185px;">
+                    <li>
+                        <h6 class="dropdown-header small text-uppercase text-secondary" style="font-size: 0.65rem; letter-spacing: 0.05em;">Pilih Bahasa</h6>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-1.5 small d-flex align-items-center justify-content-between active fw-semibold" href="#">
+                            <span class="d-flex align-items-center gap-2">
+                                <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480">
+                                    <path fill="#e70011" d="M0 0h640v240H0z" />
+                                    <path fill="#ffffff" d="M0 240h640v240H0z" />
+                                </svg>
+                                <span>Bahasa Indonesia</span>
+                            </span>
+                                                            <i class="ti ti-check text-primary"></i>
+                                                    </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-1.5 small d-flex align-items-center justify-content-between " href="#demo-locked">
+                            <span class="d-flex align-items-center gap-2">
+                                <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480">
+                                    <path fill="#012169" d="M0 0h640v480H0z" />
+                                    <path fill="#FFF" d="m75 0 244 181L562 0h78v62L400 241l240 178v61h-80L320 301 81 480H0v-60l239-179L0 64V0h75z" />
+                                    <path fill="#C8102E" d="m424 288 216 159v33h-44L378 317l46-29zM640 0v10L443 156l-42-30L598 0h42zM0 480v-11L197 323l42 30L43 480H0zm0-480 219 163-42 31L0 42V0z" />
+                                    <path fill="#FFF" d="M240 0v480h160V0H240zM0 160v160h640V160H0z" />
+                                    <path fill="#C8102E" d="M0 192v96h640v-96H0zM272 0v480h96V0h-96z" />
+                                </svg>
+                                <span>English</span>
+                            </span>
+                                                    </a>
+                    </li>
+                </ul>
+            </li>
+
+            <!-- Dropdown -->
+            <li class="ms-3 dropdown">
+                <a href="#" role="button" id="dropdownUser" data-bs-toggle="dropdown" aria-expanded="false" class="d-inline-flex align-items-center">
+                    <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                                                            B                                            </div>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow-sm border" aria-labelledby="dropdownUser" style="min-width: 200px;">
+                    <div>
+                        <div class="d-flex gap-3 align-items-center border-dashed px-3 py-3">
+                            <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                                                    B                                                            </div>
+                            <div>
+                                <h4 class="mb-0 small">Budi Santoso, S.Kom</h4>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle small d-inline-flex align-items-center gap-1 px-2 py-1" id="liveSyncBadge">
+                                    budi.santoso@demo.local                                </span>
+                            </div>
+                        </div>
+                        <div class="p-2 d-flex flex-column gap-1 small">
+                            <a href="#demo-locked" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center gap-2">
+                                <i class="ti ti-user-circle text-secondary fs-5"></i>
+                                <span>Profil Saya</span>
+                            </a>
+                            <a href="./inbox.html" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="ti ti-mail text-secondary fs-5"></i>
+                                    <span>Kotak Masuk / Undangan</span>
+                                </span>
+                                <span class="badge bg-danger rounded-pill px-2 d-none" id="profileInboxBadge" style="font-size: 0.7rem;">0</span>
+                            </a>
+                            <a href="javascript:void(0)" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center justify-content-between text-muted">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="ti ti-message text-secondary fs-5"></i>
+                                    <span>Diskusi Rapat</span>
+                                </span>
+                                <span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">Segera</span>
+                            </a>
+                            <hr class="dropdown-divider my-1">
+                            <a href="../index.html" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center gap-2 text-danger">
+                                <i class="ti ti-logout fs-5"></i>
+                                <span>Keluar Sistem</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>    <aside id="sidebar" class="sidebar">
+    <div class="logo-area">
+        <a href="./dashboard.html" class="d-inline-flex align-items-center">
+            <img src="../assets/images/default-icon.svg" alt="Nusantara Group" width="24" height="24" style="object-fit: contain;">
+            <span class="logo-text ms-2">
+                <img src="../assets/images/default-logo.svg" alt="Nusantara Group" style="max-height: 30px; max-width: 150px; object-fit: contain;">
+            </span>
+        </a>
+    </div>
+
+    <ul class="nav flex-column">
+                                                <li class="px-4 py-2">
+                <small class="nav-text">Menu Utama</small>
+            </li>
+                                            <li>
+                    <a class="nav-link " href="./dashboard.html">
+                        <i class="ti ti-home"></i>
+                        <span class="nav-text">Jadwal Ruangan</span>
+                    </a>
+                </li>
+                                            <li>
+                    <a class="nav-link " href="./my-bookings.html">
+                        <i class="ti ti-bookmark"></i>
+                        <span class="nav-text">Rapat Saya</span>
+                    </a>
+                </li>
+                                            <li>
+                    <a class="nav-link active" href="./tasks.html">
+                        <i class="ti ti-list-check"></i>
+                        <span class="nav-text">Task Saya</span>
+                    </a>
+                </li>
+                                                                                <li class="px-4 py-2">
+                <small class="nav-text">Akun</small>
+            </li>
+                                            <li>
+                    <a class="nav-link " href="#demo-locked">
+                        <i class="ti ti-user-circle"></i>
+                        <span class="nav-text">Profil Saya</span>
+                    </a>
+                </li>
+                            <li>
+        <a class="nav-link" href="javascript:void(0)">
+            <i class="ti ti-logout"></i>
+            <span class="nav-text">Keluar Sistem</span>
+        </a>
+    </li>
+</ul></aside>
+    <!-- MAIN CONTENT AREA -->
+    <main id="content" class="content py-10">
+        <div class="container-fluid">
+
+<style>
+    /* Mobile Responsive Optimizations */
+    @media (max-width: 767.98px) {
+        .desktop-table-view {
+            display: none !important;
+        }
+
+        #taskCardsMobileWrapper {
+            display: block !important;
+        }
+
+        .card-custom-task {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .card-custom-task > .card-body {
+            padding: 0 !important;
+        }
+    }
+
+    @media (min-width: 768px) {
+        .desktop-table-view {
+            display: block !important;
+        }
+
+        #taskCardsMobileWrapper {
+            display: none !important;
+        }
+    }
+</style>
+
+<!-- Page Header -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h4 fw-bold text-dark mb-1">Task & Action Items Saya</h1>
+        <p class="text-secondary small mb-0">Kelola dan pantau seluruh tanggung jawab tindak lanjut hasil rapat yang ditugaskan kepada Anda.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" onclick="loadMyTasks()">
+            <i class="ti ti-refresh"></i> Segarkan Data        </button>
+    </div>
+</div>
+
+<!-- Metric Counters -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-secondary small fw-medium">Total Task</span>
+                    <span class="badge bg-primary-subtle text-primary rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px;">
+                        <i class="ti ti-list-check fs-6"></i>
+                    </span>
+                </div>
+                <div class="h3 fw-bold text-dark mb-0" id="counterTotal">1</div>
+                <div class="text-secondary small" style="font-size:0.75rem;">Semua penugasan</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-secondary small fw-medium">Menunggu</span>
+                    <span class="badge bg-warning-subtle text-warning rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px;">
+                        <i class="ti ti-clock fs-6"></i>
+                    </span>
+                </div>
+                <div class="h3 fw-bold text-warning mb-0" id="counterPending">1</div>
+                <div class="text-secondary small" style="font-size:0.75rem;">Belum dikerjakan</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-secondary small fw-medium">Dikerjakan</span>
+                    <span class="badge bg-info-subtle text-info rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px;">
+                        <i class="ti ti-player-play fs-6"></i>
+                    </span>
+                </div>
+                <div class="h3 fw-bold text-info mb-0" id="counterInProgress">0</div>
+                <div class="text-secondary small" style="font-size:0.75rem;">Dalam proses tindak lanjut</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body p-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-secondary small fw-medium">Selesai</span>
+                    <span class="badge bg-success-subtle text-success rounded-circle p-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px;">
+                        <i class="ti ti-check fs-6"></i>
+                    </span>
+                </div>
+                <div class="h3 fw-bold text-success mb-0" id="counterCompleted">0</div>
+                <div class="text-secondary small" style="font-size:0.75rem;">Tugas telah rampung</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Task Table Card -->
+<div class="card card-custom-task">
+    <div class="card-header py-3 bg-white border-bottom">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <!-- Filter Pills -->
+            <div class="btn-group btn-group-sm" role="group" aria-label="Filter status task">
+                <button type="button" class="btn btn-outline-secondary active" data-filter="all" onclick="filterTasks('all', this)">
+                    Semua                </button>
+                <button type="button" class="btn btn-outline-secondary" data-filter="pending" onclick="filterTasks('pending', this)">
+                    Menunggu                </button>
+                <button type="button" class="btn btn-outline-secondary" data-filter="in_progress" onclick="filterTasks('in_progress', this)">
+                    Dikerjakan                </button>
+                <button type="button" class="btn btn-outline-secondary" data-filter="completed" onclick="filterTasks('completed', this)">
+                    Selesai                </button>
+            </div>
+
+            <!-- Search input desktop -->
+            <div class="input-group input-group-sm d-none d-md-flex" style="max-width: 260px;">
+                <span class="input-group-text bg-white border-end-0 text-muted"><i class="ti ti-search"></i></span>
+                <input type="text" class="form-control border-start-0" id="searchTaskInput" placeholder="Cari judul task / rapat..." onkeyup="filterBySearch()">
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="table-responsive desktop-table-view">
+            <table class="table table-hover align-middle mb-0" id="tasksTable">
+                <thead class="table-light text-secondary" style="font-size: 0.8rem; letter-spacing: 0.03em;">
+                    <tr>
+                        <th class="ps-3 py-3" style="width: 32%;">JUDUL & DESKRIPSI TASK</th>
+                        <th class="py-3" style="width: 25%;">RAPAT & RUANGAN</th>
+                        <th class="py-3" style="width: 15%;">DEADLINE</th>
+                        <th class="py-3" style="width: 15%;">STATUS</th>
+                        <th class="text-end pe-3 py-3" style="width: 13%;">AKSI CEPAT</th>
+                    </tr>
+                </thead>
+                <tbody id="tasksTbody" style="font-size: 0.875rem;">
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                            Memuat daftar tugas                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Mobile Cards View (Android & Mobile Browsers) -->
+        <div id="taskCardsMobileWrapper">
+            <!-- Mobile App-Style Search Bar -->
+            <div class="px-2 pt-2 pb-3">
+                <div class="input-group shadow-xs rounded-pill overflow-hidden border bg-white">
+                    <span class="input-group-text bg-white border-0 text-muted ps-3 pe-2">
+                        <i class="ti ti-search fs-5"></i>
+                    </span>
+                    <input type="text" class="form-control border-0 ps-1 shadow-none" id="mobileSearchTaskInput" placeholder="Cari judul task / rapat..." style="font-size: 0.875rem;">
+                    <button class="btn btn-white border-0 text-muted pe-3 d-none" type="button" id="btnMobileClearTaskSearch" onclick="clearMobileTaskSearch()">
+                        <i class="ti ti-x fs-6"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Cards Container -->
+            <div id="taskCardsMobile"></div>
+
+            <!-- Load More Button -->
+            <div id="taskCardsMobileLoadMore" class="d-none text-center pt-2 pb-4">
+                <button type="button" class="btn btn-light border text-secondary px-4 py-2 rounded-pill shadow-xs w-100 fw-semibold" style="font-size: 0.85rem;" onclick="loadMoreMobileTasks()">
+                    <i class="ti ti-chevron-down me-1"></i> <span id="taskLoadMoreText">Muat Lebih Banyak</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allTasksData = [];
+    let allFilteredTasks = [];
+    let currentFilter = 'all';
+    let mobileTaskLimit = 20;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadMyTasks();
+    });
+
+    function loadMyTasks() {
+        fetch('tasks/my-tasks')
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    allTasksData = res.data || [];
+
+                    // Update counter widgets
+                    if (res.counts) {
+                        document.getElementById('counterTotal').textContent = res.counts.total || 0;
+                        document.getElementById('counterPending').textContent = res.counts.pending || 0;
+                        document.getElementById('counterInProgress').textContent = res.counts.in_progress || 0;
+                        document.getElementById('counterCompleted').textContent = res.counts.completed || 0;
+                    }
+
+                    renderTasksTable();
+                } else {
+                    showErrorTable(res.message || "Gagal memuat tugas.");
+                }
+            })
+            .catch(err => {
+                console.error('Error fetching tasks:', err);
+                showErrorTable("Terjadi kesalahan koneksi. Hubungi Tim Developer.");
+            });
+    }
+
+    function filterTasks(status, btnEl) {
+        currentFilter = status;
+        mobileTaskLimit = 20;
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        renderTasksTable();
+    }
+
+    function filterBySearch() {
+        mobileTaskLimit = 20;
+        renderTasksTable();
+    }
+
+    function renderTasksTable() {
+        const tbody = document.getElementById('tasksTbody');
+        const desktopSearchVal = (document.getElementById('searchTaskInput')?.value || '').toLowerCase().trim();
+        const mobileSearchVal = (document.getElementById('mobileSearchTaskInput')?.value || '').toLowerCase().trim();
+        const searchVal = mobileSearchVal || desktopSearchVal;
+
+        let filtered = allTasksData.filter(item => {
+            if (currentFilter !== 'all' && item.status !== currentFilter) {
+                return false;
+            }
+            if (searchVal) {
+                const title = (item.title || '').toLowerCase();
+                const desc = (item.description || '').toLowerCase();
+                const mTitle = (item.meeting_title || '').toLowerCase();
+                const rName = (item.room_name || '').toLowerCase();
+                if (!title.includes(searchVal) && !desc.includes(searchVal) && !mTitle.includes(searchVal) && !rName.includes(searchVal)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        allFilteredTasks = filtered;
+
+        // Render Desktop Table
+        if (tbody) {
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr>
+                    <td colspan="5" class="text-center py-5 text-muted">
+                        <i class="ti ti-checklist fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                        <div class="fw-medium">Belum ada task yang sesuai dengan kriteria.</div>
+                        <div class="small text-secondary">Tugas hasil rapat yang ditugaskan kepada Anda akan muncul di sini.</div>
+                    </td>
+                </tr>`;
+            } else {
+                const todayStr = DEMO.today;
+                let html = '';
+                filtered.forEach(task => {
+                    // Due date calculation
+                    let dueBadge = `<span class="text-muted small">Tidak ada tenggat</span>`;
+                    if (task.due_date) {
+                        const isOverdue = (task.due_date < todayStr && task.status !== 'completed');
+                        const isToday = (task.due_date === todayStr && task.status !== 'completed');
+
+                        if (isOverdue) {
+                            dueBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1">
+                                <i class="ti ti-alert-triangle"></i> Terlewat (${formatDateIndo(task.due_date)})
+                            </span>`;
+                        } else if (isToday) {
+                            dueBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1">
+                                <i class="ti ti-clock"></i> Hari Ini (${formatDateIndo(task.due_date)})
+                            </span>`;
+                        } else {
+                            dueBadge = `<span class="text-dark small d-inline-flex align-items-center gap-1">
+                                <i class="ti ti-calendar text-muted"></i> ${formatDateIndo(task.due_date)}
+                            </span>`;
+                        }
+                    }
+
+                    // Status badge
+                    let statusPill = '';
+                    if (task.status === 'completed') {
+                        statusPill = `<span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1">
+                            <i class="ti ti-check"></i> Selesai                        </span>`;
+                    } else if (task.status === 'in_progress') {
+                        statusPill = `<span class="badge bg-info-subtle text-info border border-info-subtle d-inline-flex align-items-center gap-1">
+                            <i class="ti ti-loader"></i> Sedang dikerjakan                        </span>`;
+                    } else {
+                        statusPill = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1">
+                            <i class="ti ti-clock"></i> Menunggu                        </span>`;
+                    }
+
+                    // Quick actions buttons
+                    const canUpdateTask = true;
+                    let actionButtons = '<span class="text-muted small">-</span>';
+                    if (canUpdateTask) {
+                        if (task.status === 'pending') {
+                            actionButtons = `
+                                <button type="button" class="btn btn-outline-info btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="Mulai kerjakan tugas ini" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                                    <i class="ti ti-player-play"></i> Kerjakan                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="Tandai langsung selesai" onclick="updateTaskStatus(${task.id}, 'completed')">
+                                    <i class="ti ti-check"></i> Selesai                                </button>
+                            `;
+                        } else if (task.status === 'in_progress') {
+                            actionButtons = `
+                                <button type="button" class="btn btn-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="Tandai task ini telah selesai" onclick="updateTaskStatus(${task.id}, 'completed')">
+                                    <i class="ti ti-check"></i> Selesaikan                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Kembalikan ke status menunggu" onclick="updateTaskStatus(${task.id}, 'pending')">
+                                    Kembalikan                                </button>
+                            `;
+                        } else {
+                            actionButtons = `
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Buka kembali task ini" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                                    <i class="ti ti-rotate"></i> Buka Kembali                                </button>
+                            `;
+                        }
+                    }
+
+                    const roomColor = task.color_code || '#2563eb';
+                    const descHtml = task.description ? `<div class="text-secondary small mt-1" style="font-size: 0.775rem;">${escapeHtml(task.description)}</div>` : '';
+
+                    html += `
+                        <tr>
+                            <td class="ps-3">
+                                <div class="fw-semibold text-dark ${task.status === 'completed' ? 'text-decoration-line-through text-muted' : ''}">${escapeHtml(task.title)}</div>
+                                ${descHtml}
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark small">${escapeHtml(task.meeting_title)}</div>
+                                <div class="d-flex align-items-center gap-1 mt-1">
+                                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background-color:${escapeHtml(roomColor)};"></span>
+                                    <span class="text-secondary small" style="font-size:0.75rem;">${escapeHtml(task.room_name)} &bull; ${formatDateIndo(task.meeting_date)}</span>
+                                </div>
+                            </td>
+                            <td>${dueBadge}</td>
+                            <td>${statusPill}</td>
+                            <td class="text-end pe-3">
+                                <div class="d-flex justify-content-end gap-1">
+                                    ${actionButtons}
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            }
+        }
+
+        // Render Mobile Cards
+        renderMobileTaskCards();
+    }
+
+    function renderMobileTaskCards() {
+        const container = document.getElementById('taskCardsMobile');
+        const loadMoreBox = document.getElementById('taskCardsMobileLoadMore');
+        const loadMoreText = document.getElementById('taskLoadMoreText');
+        if (!container) return;
+
+        const totalAvailable = allFilteredTasks.length;
+        const items = allFilteredTasks.slice(0, mobileTaskLimit);
+
+        if (!items || items.length === 0) {
+            container.innerHTML = `
+                <div class="card border-0 bg-light py-5 text-center my-3 rounded-3">
+                    <div class="card-body">
+                        <i class="ti ti-checklist fs-1 text-muted opacity-50 mb-2"></i>
+                        <h6 class="fw-bold text-dark mb-1">Belum ada task yang sesuai dengan kriteria.</h6>
+                        <p class="text-secondary small mb-0">Tugas hasil rapat yang ditugaskan kepada Anda akan muncul di sini.</p>
+                    </div>
+                </div>
+            `;
+            if (loadMoreBox) loadMoreBox.classList.add('d-none');
+            return;
+        }
+
+        const todayStr = DEMO.today;
+        let html = '';
+        items.forEach(task => {
+            // Due date calculation
+            let dueBadge = `<span class="text-muted small">Tidak ada tenggat</span>`;
+            if (task.due_date) {
+                const isOverdue = (task.due_date < todayStr && task.status !== 'completed');
+                const isToday = (task.due_date === todayStr && task.status !== 'completed');
+
+                if (isOverdue) {
+                    dueBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1">
+                        <i class="ti ti-alert-triangle"></i> Terlewat (${formatDateIndo(task.due_date)})
+                    </span>`;
+                } else if (isToday) {
+                    dueBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1">
+                        <i class="ti ti-clock"></i> Hari Ini (${formatDateIndo(task.due_date)})
+                    </span>`;
+                } else {
+                    dueBadge = `<span class="text-dark small d-inline-flex align-items-center gap-1">
+                        <i class="ti ti-calendar text-muted"></i> ${formatDateIndo(task.due_date)}
+                    </span>`;
+                }
+            }
+
+            // Status badge
+            let statusPill = '';
+            if (task.status === 'completed') {
+                statusPill = `<span class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1" style="font-size:0.7rem;">
+                    <i class="ti ti-check"></i> Selesai                </span>`;
+            } else if (task.status === 'in_progress') {
+                statusPill = `<span class="badge bg-info-subtle text-info border border-info-subtle d-inline-flex align-items-center gap-1" style="font-size:0.7rem;">
+                    <i class="ti ti-loader"></i> Sedang dikerjakan                </span>`;
+            } else {
+                statusPill = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1" style="font-size:0.7rem;">
+                    <i class="ti ti-clock"></i> Menunggu                </span>`;
+            }
+
+            // Quick actions buttons
+            let actionButtons = '';
+            if (true) {
+                if (task.status === 'pending') {
+                    actionButtons = `
+                        <button type="button" class="btn btn-outline-info btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="Mulai kerjakan tugas ini" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                            <i class="ti ti-player-play"></i> Kerjakan                        </button>
+                        <button type="button" class="btn btn-outline-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="Tandai langsung selesai" onclick="updateTaskStatus(${task.id}, 'completed')">
+                            <i class="ti ti-check"></i> Selesai                        </button>
+                    `;
+                } else if (task.status === 'in_progress') {
+                    actionButtons = `
+                        <button type="button" class="btn btn-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size:0.775rem;" title="Tandai task ini telah selesai" onclick="updateTaskStatus(${task.id}, 'completed')">
+                            <i class="ti ti-check"></i> Selesaikan                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="Kembalikan ke status menunggu" onclick="updateTaskStatus(${task.id}, 'pending')">
+                            Kembalikan                        </button>
+                    `;
+                } else {
+                    actionButtons = `
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" style="font-size:0.775rem;" title="Buka kembali task ini" onclick="updateTaskStatus(${task.id}, 'in_progress')">
+                            <i class="ti ti-rotate"></i> Buka Kembali                        </button>
+                    `;
+                }
+            }
+
+            const roomColor = task.color_code || '#2563eb';
+            const descHtml = task.description ? `<div class="text-secondary small mt-1" style="font-size: 0.8rem; line-height: 1.4;">${escapeHtml(task.description)}</div>` : '';
+
+            html += `
+                <div class="card border shadow-xs mb-3 rounded-3 overflow-hidden bg-white">
+                    <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                            <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background-color:${escapeHtml(roomColor)}; flex-shrink:0;"></span>
+                            <span class="fw-bold text-dark text-truncate" style="font-size: 0.85rem;">${escapeHtml(task.room_name)}</span>
+                            <span class="text-secondary small">&bull; ${formatDateIndo(task.meeting_date)}</span>
+                        </div>
+                        <div class="flex-shrink-0 text-end">
+                            ${statusPill}
+                        </div>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="text-secondary small mb-1" style="font-size: 0.775rem;">
+                            <i class="ti ti-calendar-event me-1"></i>${escapeHtml(task.meeting_title)}
+                        </div>
+                        <h6 class="fw-bold text-dark mb-1 ${task.status === 'completed' ? 'text-decoration-line-through text-muted' : ''}" style="font-size: 0.925rem;">
+                            ${escapeHtml(task.title)}
+                        </h6>
+                        ${descHtml}
+                        <div class="d-flex align-items-center justify-content-between pt-2 border-top border-light-subtle mt-2">
+                            <div>${dueBadge}</div>
+                        </div>
+                    </div>
+                    ${actionButtons ? `
+                        <div class="card-footer bg-light bg-opacity-50 border-top py-2 px-3 d-flex flex-wrap justify-content-end gap-2">
+                            ${actionButtons}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+
+        if (loadMoreBox) {
+            if (totalAvailable > mobileTaskLimit) {
+                loadMoreBox.classList.remove('d-none');
+                if (loadMoreText) {
+                    loadMoreText.textContent = `${"Muat Lebih Banyak"} (${items.length} / ${totalAvailable})`;
+                }
+            } else {
+                loadMoreBox.classList.add('d-none');
+            }
+        }
+    }
+
+    function loadMoreMobileTasks() {
+        mobileTaskLimit += 20;
+        renderMobileTaskCards();
+    }
+
+    function clearMobileTaskSearch() {
+        const input = document.getElementById('mobileSearchTaskInput');
+        if (input) {
+            input.value = '';
+            $('#btnMobileClearTaskSearch').addClass('d-none');
+            mobileTaskLimit = 20;
+            renderTasksTable();
+        }
+    }
+
+    $(document).on('input', '#mobileSearchTaskInput', function() {
+        const query = this.value;
+        if (query.length > 0) {
+            $('#btnMobileClearTaskSearch').removeClass('d-none');
+        } else {
+            $('#btnMobileClearTaskSearch').addClass('d-none');
+        }
+        mobileTaskLimit = 20;
+        renderTasksTable();
+    });
+
+    function updateTaskStatus(taskId, newStatus) {
+        const formData = new FormData();
+        formData.append('csrf_test_name', '');
+        formData.append('task_id', taskId);
+        formData.append('status', newStatus);
+
+        fetch('tasks/update-status', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: res.message,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                    loadMyTasks();
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: "Gagal",
+                        text: res.message
+                    });
+                }
+            })
+            .catch(err => {
+                console.error('Error updating task:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Kesalahan Sistem',
+                    text: "Terjadi kesalahan koneksi. Hubungi Tim Developer."
+                });
+            });
+    }
+
+    function showErrorTable(msg) {
+        document.getElementById('tasksTbody').innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center py-4 text-danger small">
+                    <i class="ti ti-alert-circle me-1"></i> ${escapeHtml(msg)}
+                </td>
+            </tr>
+        `;
+    }
+
+    function formatDateIndo(dateStr) {
+        if (!dateStr) return '-';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const isEn = false;
+        const months = isEn ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const m = parseInt(parts[1], 10) - 1;
+        return parts[2] + ' ' + (months[m] || parts[1]) + ' ' + parts[0];
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+</script>
+
+        </div>
+    </main>
+
+    <!-- SIDEBAR & UI CONTROLLER SCRIPT -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const sidebar = document.getElementById("sidebar");
+            const content = document.getElementById("content");
+            const topbar = document.getElementById("topbar");
+            const toggleBtn = document.getElementById("toggleBtn");
+            const mobileBtn = document.getElementById("mobileBtn");
+            const overlay = document.getElementById("overlay");
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener("click", function() {
+                    sidebar && sidebar.classList.toggle("collapsed");
+                    content && content.classList.toggle("full");
+                    topbar && topbar.classList.toggle("full");
+                });
+            }
+
+            if (mobileBtn) {
+                mobileBtn.addEventListener("click", function() {
+                    sidebar && sidebar.classList.add("mobile-show");
+                    overlay && overlay.classList.add("show");
+                });
+            }
+
+            if (overlay) {
+                overlay.addEventListener("click", function() {
+                    sidebar && sidebar.classList.remove("mobile-show");
+                    overlay && overlay.classList.remove("show");
+                });
+            }
+
+            // Aktifkan link sidebar sesuai URL saat ini & auto-tutup drawer di HP saat diklik
+            const currentPath = window.location.pathname.split("/").pop() || "dashboard";
+            const navLinks = document.querySelectorAll(".sidebar .nav-link");
+            navLinks.forEach(function(link) {
+                const href = link.getAttribute("href") || "";
+                if (href.includes(currentPath)) {
+                    link.classList.add("active");
+                }
+
+                link.addEventListener("click", function() {
+                    if (window.innerWidth <= 991.98) {
+                        sidebar && sidebar.classList.remove("mobile-show");
+                        overlay && overlay.classList.remove("show");
+                    }
+                });
+            });
+        });
+    </script>
+    <!-- NOTIFICATIONS SYNC -->
+    <script>
+        window.BASE_URL = ".";
+        window.I18N_NOTIF = {"locale":"id-ID","new_unit":"baru","just_now":"Baru saja","minute_ago":"Menit lalu","hours_ago":"Jam lalu","yesterday":"Kemarin","days_ago":"Hari lalu","invitation":"Undangan","updated":"Jadwal Diubah","reminder":"Pengingat","tasks":"Task","notes":"Notulensi","cancelled":"Dibatalkan","loading":"Memuat notifikasi...","failed":"Gagal memuat notifikasi.","failed_conn":"Terjadi kesalahan koneksi. Hubungi Tim Developer.","empty":"Belum ada notifikasi baru.","notes2":"Semua undangan rapat dan tugas Anda akan muncul di sini."};
+    </script>
+    <script src="../assets/js/notifications.js"></script>
+
+    <!-- GLOBAL NAVIGATION OVERLAY CONTROLLER -->
+    <script>
+        (function() {
+            const loader = document.getElementById("pageLoader");
+            let loaderTimeout = null;
+            let safetyTimeout = null;
+
+            function showLoader() {
+                // Beri jeda kecil (120ms): jika respon server sekejap, loader tidak flicker
+                if (loaderTimeout) clearTimeout(loaderTimeout);
+                loaderTimeout = setTimeout(function() {
+                    if (loader) {
+                        loader.classList.add("active");
+                    }
+                }, 120);
+
+                // Timeout keselamatan: hilangkan overlay jika halaman tidak berpindah dalam 8 detik
+                if (safetyTimeout) clearTimeout(safetyTimeout);
+                safetyTimeout = setTimeout(hideLoader, 8000);
+            }
+
+            function hideLoader() {
+                if (loaderTimeout) clearTimeout(loaderTimeout);
+                if (safetyTimeout) clearTimeout(safetyTimeout);
+                if (loader) {
+                    loader.classList.remove("active");
+                }
+            }
+
+            // Expose fungsi ke window agar bisa dipanggil secara manual jika diperlukan
+            window.showPageLoader = showLoader;
+            window.hidePageLoader = hideLoader;
+
+            // Sembunyikan otomatis jika halaman dipulihkan dari cache browser (BFCache / Tombol Back)
+            window.addEventListener("pageshow", hideLoader);
+            window.addEventListener("load", hideLoader);
+
+            // Pasang event listener ke seluruh link navigasi internal
+            document.addEventListener("click", function(e) {
+                const link = e.target.closest("a");
+                if (!link) return;
+
+                // Abaikan klik dengan tombol khusus (Ctrl+klik / tab baru / klik tengah/kanan)
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                    return;
+                }
+
+                const href = link.getAttribute("href");
+                if (!href) return;
+
+                // Abaikan anchor dalam halaman, javascript:void, atau link kosong
+                if (href === "#" || href.startsWith("#") || href.startsWith("javascript:")) {
+                    return;
+                }
+
+                // Abaikan jika membuka tab baru atau mengunduh file
+                if (link.target === "_blank" || link.hasAttribute("download")) {
+                    return;
+                }
+
+                // Abaikan jika trigger Bootstrap modal/dropdown/collapse/offcanvas
+                if (link.hasAttribute("data-bs-toggle") || link.hasAttribute("data-bs-dismiss")) {
+                    return;
+                }
+
+                // Abaikan jika link diberi class khusus no-loader
+                if (link.classList.contains("no-loader")) {
+                    return;
+                }
+
+                // Pastikan masih dalam domain aplikasi yang sama
+                try {
+                    const targetUrl = new URL(link.href, window.location.href);
+                    if (targetUrl.origin !== window.location.origin) {
+                        return;
+                    }
+                    // Abaikan jika URL sama persis hanya beda hash (#)
+                    if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) {
+                        return;
+                    }
+                } catch (err) {
+                    return;
+                }
+
+                // Tampilkan overlay loading untuk mengunci layar
+                showLoader();
+            });
+
+            // Tangani submit form standar (non-AJAX)
+            document.addEventListener("submit", function(e) {
+                const form = e.target;
+                if (!form || form.classList.contains("no-loader") || form.target === "_blank") {
+                    return;
+                }
+                if (!e.defaultPrevented) {
+                    showLoader();
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>

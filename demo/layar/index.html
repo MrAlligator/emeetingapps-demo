@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html data-demo="kiosk" lang="id">
+
+<head>
+<script src="../data.js"></script>
+<script src="../demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pilih Ruang Rapat - Digital Door Display</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* HEADER */
+        .top-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 32px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .brand-area {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #E66239 0%, #c44d28 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 22px;
+            box-shadow: 0 4px 14px rgba(230, 98, 57, 0.4);
+        }
+
+        .brand-title {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            color: #ffffff;
+        }
+
+        .brand-sub {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .clock-widget {
+            text-align: right;
+            padding-right: 16px;
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .live-clock {
+            font-size: 20px;
+            font-weight: 700;
+            color: #ffffff;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+        }
+
+        .live-date {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .btn-portal {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #cbd5e1;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-portal:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        /* CONTAINER */
+        .container {
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 32px 24px 60px 24px;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* HERO INTRO */
+        .hero-banner {
+            margin-bottom: 28px;
+            text-align: center;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(230, 98, 57, 0.15);
+            border: 1px solid rgba(230, 98, 57, 0.3);
+            color: #ff916b;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .hero-title {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            margin-bottom: 8px;
+        }
+
+        .hero-desc {
+            font-size: 15px;
+            color: #94a3b8;
+            max-width: 650px;
+            margin: 0 auto;
+            line-height: 1.5;
+        }
+
+        /* STATS COUNTER STRIP */
+        .stats-strip {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 8px 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+
+        .stat-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .stat-count {
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        /* CONTROLS (SEARCH & FILTER TABS) */
+        .filter-panel {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 28px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .search-wrapper {
+            position: relative;
+            flex: 1;
+            min-width: 260px;
+            max-width: 480px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 18px;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            padding: 10px 14px 10px 42px;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: #E66239;
+            box-shadow: 0 0 0 3px rgba(230, 98, 57, 0.2);
+            background: rgba(30, 41, 59, 1);
+        }
+
+        .search-input::placeholder {
+            color: #64748b;
+        }
+
+        .filter-chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .chip-btn {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chip-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #f8fafc;
+        }
+
+        .chip-btn.active {
+            background: #E66239;
+            border-color: #E66239;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(230, 98, 57, 0.35);
+        }
+
+        /* ROOM CARDS GRID */
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .room-card {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            position: relative;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .room-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(230, 98, 57, 0.5);
+            box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(230, 98, 57, 0.25);
+        }
+
+        /* Top Color Accent Line */
+        .room-card-color-stripe {
+            height: 6px;
+            width: 100%;
+        }
+
+        .room-card-body {
+            padding: 22px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .room-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+
+        .room-title-area {
+            flex: 1;
+        }
+
+        .room-code-tag {
+            font-size: 11px;
+            font-family: monospace;
+            font-weight: 700;
+            color: #E66239;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }
+
+        .room-card-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.25;
+            letter-spacing: -0.01em;
+        }
+
+        /* Status Badge */
+        .room-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .room-status-badge.available {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .room-status-badge.occupied {
+            background: rgba(239, 68, 68, 0.18);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+
+        .pulse-dot-sm {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .room-status-badge.available .pulse-dot-sm {
+            background-color: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .room-status-badge.occupied .pulse-dot-sm {
+            background-color: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+            animation: pulseAnim 1.5s infinite;
+        }
+
+        @keyframes pulseAnim {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.7;
+            }
+            50% {
+                transform: scale(1.3);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(0.95);
+                opacity: 0.7;
+            }
+        }
+
+        /* Active Meeting Text if Occupied */
+        .active-meeting-box {
+            background: rgba(239, 68, 68, 0.08);
+            border-left: 3px solid #ef4444;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            font-size: 12px;
+        }
+
+        .active-meeting-title {
+            color: #fca5a5;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .active-meeting-time {
+            color: #f87171;
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        /* Room Meta Info (Branch, Floor, Capacity) */
+        .room-meta-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .room-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .room-meta-item i {
+            color: #64748b;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        /* Last Chosen Badge */
+        .last-chosen-pill {
+            display: none;
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            color: #93c5fd;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            align-items: center;
+            gap: 6px;
+            width: fit-content;
+        }
+
+        /* Card Footer Action */
+        .room-card-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .room-id-label {
+            font-size: 12px;
+            color: #64748b;
+            font-family: monospace;
+        }
+
+        .btn-launch {
+            background: rgba(230, 98, 57, 0.12);
+            border: 1px solid rgba(230, 98, 57, 0.3);
+            color: #ff916b;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s;
+        }
+
+        .room-card:hover .btn-launch {
+            background: #E66239;
+            color: #ffffff;
+            border-color: #E66239;
+            box-shadow: 0 4px 12px rgba(230, 98, 57, 0.4);
+        }
+
+        /* EMPTY STATE */
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 60px 20px;
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px dashed rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            display: none;
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            color: #475569;
+            margin-bottom: 12px;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .top-nav {
+                padding: 14px 18px;
+            }
+
+            .container {
+                padding: 20px 16px 40px 16px;
+            }
+
+            .hero-title {
+                font-size: 24px;
+            }
+
+            .clock-widget {
+                display: none;
+            }
+
+            .filter-panel {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-wrapper {
+                max-width: 100%;
+            }
+        }
+    </style>
+<style>
+#demoBar{position:fixed;left:0;right:0;bottom:0;z-index:1040;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 16px;background:#0f172a;color:#cbd5e1;font-size:.85rem;font-family:Poppins,system-ui,sans-serif}
+#demoBar b{color:#fff}#demoBar .acts{display:flex;gap:6px;flex-shrink:0}
+#demoBar a,#demoBar button{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px solid #64748b;border-radius:8px;background:none;color:#fff;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+#demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
+#demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
+body{padding-bottom:52px!important}
+.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
+@media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
+</style>
+</head>
+
+<body>
+
+    <!-- TOP NAVIGATION -->
+    <header class="top-nav">
+        <div class="brand-area">
+            <div class="brand-icon">
+                <i class="ti ti-device-tablet"></i>
+            </div>
+            <div>
+                <div class="brand-title">E-MEETING DISPLAY</div>
+                <div class="brand-sub">Digital Room Signage & Kiosk Setup</div>
+            </div>
+        </div>
+
+        <div class="nav-actions">
+            <div class="clock-widget">
+                <div class="live-clock" id="liveClock">--:--:--</div>
+                <div class="live-date" id="liveDate">Memuat sistem...</div>
+            </div>
+            <a href="../karyawan/dashboard.html" class="btn-portal">
+                <i class="ti ti-layout-dashboard"></i>
+                <span>Kembali ke Portal</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- MAIN WRAPPER -->
+    <main class="container">
+
+        <!-- HERO BANNER -->
+        <div class="hero-banner">
+            <div class="hero-badge">
+                <i class="ti ti-pointer"></i> Mode Kiosk Depan Ruangan            </div>
+            <h1 class="hero-title">Pilih Ruang Rapat untuk Display</h1>
+            <p class="hero-desc">
+                Pilih ruangan yang ingin ditampilkan pada layar tablet atau monitor depan pintu. Layar akan langsung beralih ke mode digital door signage real-time.            </p>
+
+                        <div class="stats-strip">
+                <div class="stat-item">
+                    <span class="stat-dot" style="background-color: #3b82f6;"></span>
+                    <span>Total: <span class="stat-count">8</span> ruangan</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-dot" style="background-color: #10b981;"></span>
+                    <span>Kosong: <span class="stat-count">6</span></span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-dot" style="background-color: #ef4444;"></span>
+                    <span>Sedang Digunakan: <span class="stat-count">2</span></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROLS & SEARCH -->
+        <div class="filter-panel">
+            <div class="search-wrapper">
+                <i class="ti ti-search search-icon"></i>
+                <input type="text" id="searchInput" class="search-input" placeholder="Cari nama ruangan, kode, cabang, atau lantai..." autocomplete="off">
+            </div>
+
+            <div class="filter-chips">
+                <button type="button" class="chip-btn active" data-branch="all" onclick="filterBranch('all', this)">
+                    <i class="ti ti-building"></i> Semua Cabang                </button>
+                                    <button type="button" class="chip-btn" data-branch="2" onclick="filterBranch('2', this)">
+                        Bandung                    </button>
+                                    <button type="button" class="chip-btn" data-branch="5" onclick="filterBranch('5', this)">
+                        Head Office                    </button>
+                                    <button type="button" class="chip-btn" data-branch="1" onclick="filterBranch('1', this)">
+                        Jakarta                    </button>
+                                    <button type="button" class="chip-btn" data-branch="4" onclick="filterBranch('4', this)">
+                        Semarang                    </button>
+                                    <button type="button" class="chip-btn" data-branch="3" onclick="filterBranch('3', this)">
+                        Surabaya                    </button>
+                            </div>
+        </div>
+
+        <!-- ROOMS GRID -->
+        <div class="rooms-grid" id="roomsGrid">
+                                                                    <a href="./room.html?id=5"
+                       class="room-card"
+                       data-room-id="5"
+                       data-branch-id="2"
+                       data-search="ruang anjasmoro room-ngj-01 bandung bandung lantai 1"
+                       onclick="saveSelectedRoom(5)">
+
+                        <div class="room-card-color-stripe" style="background-color: #0284c7;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-5">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">ROOM-NGJ-01</div>
+                                        <h2 class="room-card-name">Ruang Anjasmoro</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Bandung (Bandung)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 1</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 12 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #5</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=8"
+                       class="room-card"
+                       data-room-id="8"
+                       data-branch-id="5"
+                       data-search="ruang rajawali rm-rajawali head office surabaya lantai 3"
+                       onclick="saveSelectedRoom(8)">
+
+                        <div class="room-card-color-stripe" style="background-color: #d97706;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-8">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">RM-RAJAWALI</div>
+                                        <h2 class="room-card-name">Ruang Rajawali</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Head Office (Surabaya)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 3</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 25 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #8</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=1"
+                       class="room-card"
+                       data-room-id="1"
+                       data-branch-id="1"
+                       data-search="ruang garuda room-01 jakarta jakarta lantai 1"
+                       onclick="saveSelectedRoom(1)">
+
+                        <div class="room-card-color-stripe" style="background-color: #2563eb;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-1">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">ROOM-01</div>
+                                        <h2 class="room-card-name">Ruang Garuda</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge occupied">
+                                                <span class="pulse-dot-sm"></span> Sedang Digunakan                                            </span>
+                                                                            </div>
+                                </div>
+
+                                                                    <div class="active-meeting-box">
+                                        <div class="active-meeting-title" title="Demo Produk untuk Klien">
+                                            <i class="ti ti-calendar-event me-1"></i> Demo Produk untuk Klien                                        </div>
+                                        <div class="active-meeting-time">
+                                            15:15 - 17:15 WIB
+                                        </div>
+                                    </div>
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Jakarta (Jakarta)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 1</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 12 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #1</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=2"
+                       class="room-card"
+                       data-room-id="2"
+                       data-branch-id="1"
+                       data-search="ruang merpati room-02 jakarta jakarta lantai 2"
+                       onclick="saveSelectedRoom(2)">
+
+                        <div class="room-card-color-stripe" style="background-color: #059669;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-2">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">ROOM-02</div>
+                                        <h2 class="room-card-name">Ruang Merpati</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Jakarta (Jakarta)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 2</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 6 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #2</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=4"
+                       class="room-card"
+                       data-room-id="4"
+                       data-branch-id="1"
+                       data-search="ruang semeru room-smr jakarta jakarta lantai 2"
+                       onclick="saveSelectedRoom(4)">
+
+                        <div class="room-card-color-stripe" style="background-color: #db2777;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-4">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">ROOM-SMR</div>
+                                        <h2 class="room-card-name">Ruang Semeru</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Jakarta (Jakarta)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 2</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 10 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #4</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=3"
+                       class="room-card"
+                       data-room-id="3"
+                       data-branch-id="1"
+                       data-search="ruang cendrawasih room-03 jakarta jakarta lantai 3"
+                       onclick="saveSelectedRoom(3)">
+
+                        <div class="room-card-color-stripe" style="background-color: #7c3aed;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-3">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">ROOM-03</div>
+                                        <h2 class="room-card-name">Ruang Cendrawasih</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Jakarta (Jakarta)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 3</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 20 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #3</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=7"
+                       class="room-card"
+                       data-room-id="7"
+                       data-branch-id="4"
+                       data-search="ruang merbabu rm-merpati semarang semarang lantai 1"
+                       onclick="saveSelectedRoom(7)">
+
+                        <div class="room-card-color-stripe" style="background-color: #0891b2;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-7">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">RM-MERPATI</div>
+                                        <h2 class="room-card-name">Ruang Merbabu</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge available">
+                                                <span class="pulse-dot-sm"></span> Kosong                                            </span>
+                                                                            </div>
+                                </div>
+
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Semarang (Semarang)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 1</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 8 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #7</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                                                        <a href="./room.html?id=6"
+                       class="room-card"
+                       data-room-id="6"
+                       data-branch-id="3"
+                       data-search="ruang bromo rm-garuda surabaya surabaya lantai 2"
+                       onclick="saveSelectedRoom(6)">
+
+                        <div class="room-card-color-stripe" style="background-color: #2563eb;"></div>
+
+                        <div class="room-card-body">
+                            <div>
+                                <!-- Penanda jika ini tablet terakhir yang dibuka -->
+                                <div class="last-chosen-pill" id="lastChosenBadge-6">
+                                    <i class="ti ti-history"></i> Terakhir Dibuka di Perangkat Ini                                </div>
+
+                                <div class="room-card-header">
+                                    <div class="room-title-area">
+                                        <div class="room-code-tag">RM-GARUDA</div>
+                                        <h2 class="room-card-name">Ruang Bromo</h2>
+                                    </div>
+                                    <div>
+                                                                                    <span class="room-status-badge occupied">
+                                                <span class="pulse-dot-sm"></span> Sedang Digunakan                                            </span>
+                                                                            </div>
+                                </div>
+
+                                                                    <div class="active-meeting-box">
+                                        <div class="active-meeting-title" title="Brainstorming Konten">
+                                            <i class="ti ti-calendar-event me-1"></i> Brainstorming Konten                                        </div>
+                                        <div class="active-meeting-time">
+                                            15:15 - 16:45 WIB
+                                        </div>
+                                    </div>
+
+                                <div class="room-meta-list">
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-building-community"></i>
+                                        <span>Surabaya (Surabaya)</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-stairs"></i>
+                                        <span>Lantai 2</span>
+                                    </div>
+                                    <div class="room-meta-item">
+                                        <i class="ti ti-users"></i>
+                                        <span>Kapasitas 12 orang</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="room-card-footer">
+                                <span class="room-id-label">ID #6</span>
+                                <span class="btn-launch">
+                                    <span>Buka Display</span>
+                                    <i class="ti ti-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+
+                <div class="empty-state" id="noSearchResults">
+                    <i class="ti ti-search-off"></i>
+                    <h3>Tidak ada ruangan ditemukan</h3>
+                    <p>Tidak ada ruangan yang cocok</p>
+                </div>
+                    </div>
+
+    </main>
+
+    <script>
+        // Update Live Clock & Date
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('liveClock').textContent = `${hours}:${minutes}:${seconds}`;
+
+            const isEnDisp = false;
+            const days = isEnDisp ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const months = isEnDisp ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+            document.getElementById('liveDate').textContent = dateStr;
+        }
+
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Highlight ruangan terakhir yang dibuka di tablet ini via localStorage
+        const lastRoomId = parseInt(localStorage.getItem('last_display_room_id'), 10);
+        if (lastRoomId > 0) {
+            const badge = document.getElementById(`lastChosenBadge-${lastRoomId}`);
+            if (badge) {
+                badge.style.display = 'inline-flex';
+                // Pindahkan card terakhir ke paling depan agar mudah dipilih ulang
+                const card = document.querySelector(`.room-card[data-room-id="${lastRoomId}"]`);
+                if (card && card.parentElement) {
+                    card.parentElement.prepend(card);
+                }
+            }
+        }
+
+        function saveSelectedRoom(id) {
+            try {
+                localStorage.setItem('last_display_room_id', id);
+            } catch (e) {}
+        }
+
+        // Live Search & Branch Filter
+        let selectedBranch = 'all';
+        const searchInput = document.getElementById('searchInput');
+        const cards = document.querySelectorAll('.room-card');
+        const noResults = document.getElementById('noSearchResults');
+
+        function applyFilter() {
+            const query = (searchInput.value || '').trim().toLowerCase();
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const cardBranch = card.getAttribute('data-branch-id');
+                const cardSearch = card.getAttribute('data-search') || '';
+
+                const matchesBranch = (selectedBranch === 'all' || cardBranch === selectedBranch);
+                const matchesQuery = (!query || cardSearch.includes(query));
+
+                if (matchesBranch && matchesQuery) {
+                    card.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            if (noResults) {
+                noResults.style.display = (visibleCount === 0 && cards.length > 0) ? 'block' : 'none';
+            }
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applyFilter);
+        }
+
+        function filterBranch(branchId, btn) {
+            selectedBranch = branchId;
+            document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            applyFilter();
+        }
+    </script>
+</body>
+
+</html>

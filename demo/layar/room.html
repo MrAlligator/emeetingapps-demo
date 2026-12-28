@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html data-demo="room" lang="id">
+
+<head>
+<script src="../data.js"></script>
+<script src="../demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruang Garuda - Digital Door Display</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #090d16;
+            color: #f8fafc;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+
+        /* HEADER */
+        .display-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 32px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+        }
+
+        .room-identity {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .room-color-pill {
+            width: 12px;
+            height: 48px;
+            border-radius: 6px;
+            background-color: #2563eb;
+        }
+
+        .room-name {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            line-height: 1.1;
+        }
+
+        .room-sub {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+
+        .clock-box {
+            text-align: right;
+        }
+
+        .live-clock {
+            font-size: 32px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: #ffffff;
+            letter-spacing: 0.02em;
+            line-height: 1;
+        }
+
+        .live-date {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        /* MAIN CONTENT LAYOUT (SPLIT HERO & TIMELINE) */
+        .display-body {
+            flex: 1;
+            display: flex;
+            padding: 24px 32px;
+            gap: 28px;
+            height: calc(100vh - 90px);
+        }
+
+        /* HERO PANEL (STATUS UTAMA) */
+        .hero-panel {
+            flex: 1.4;
+            border-radius: 20px;
+            padding: 36px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+            transition: background 0.5s ease, border-color 0.5s ease;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Status Merah (Occupied) */
+        .hero-panel.occupied {
+            background: linear-gradient(135deg, #7f1d1d 0%, #450a0a 100%);
+            border: 2px solid rgba(239, 68, 68, 0.4);
+        }
+
+        /* Status Hijau (Available) */
+        .hero-panel.available {
+            background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
+            border: 2px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px;
+            border-radius: 9999px;
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            width: fit-content;
+        }
+
+        .occupied .status-badge {
+            background: rgba(239, 68, 68, 0.25);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #fca5a5;
+        }
+
+        .available .status-badge {
+            background: rgba(16, 185, 129, 0.25);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #6ee7b7;
+        }
+
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: currentColor;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.7;
+            }
+
+            50% {
+                transform: scale(1.3);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 0.7;
+            }
+        }
+
+        .hero-content {
+            margin: auto 0;
+        }
+
+        .hero-title {
+            font-size: 38px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            margin-bottom: 16px;
+        }
+
+        .hero-time {
+            font-size: 24px;
+            font-weight: 700;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .hero-host {
+            font-size: 16px;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hero-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+            padding-top: 16px;
+        }
+
+        .countdown-text {
+            font-size: 15px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        /* TIMELINE PANEL (AGENDA HARI INI) */
+        .timeline-panel {
+            flex: 1;
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .timeline-header {
+            font-size: 14px;
+            font-weight: 700;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .timeline-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-right: 4px;
+        }
+
+        .timeline-item {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 14px 16px;
+            transition: background 0.2s;
+        }
+
+        .timeline-item.active {
+            border-left: 4px solid #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .timeline-time {
+            font-size: 12px;
+            font-weight: 700;
+            color: #E66239;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .timeline-item-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.3;
+            margin-bottom: 4px;
+        }
+
+        .timeline-host {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .empty-timeline {
+            margin: auto;
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        /* Tombol Fullscreen Mini di Pojok */
+        .fullscreen-btn {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 100;
+            opacity: 0.4;
+            transition: opacity 0.2s;
+        }
+
+        .fullscreen-btn:hover {
+            opacity: 1;
+            color: #ffffff;
+        }
+
+        /* Tombol Ganti Ruangan di Pojok Kiri Bawah */
+        .switch-room-btn {
+            position: fixed;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 100;
+            opacity: 0.4;
+            transition: opacity 0.2s, background 0.2s, color 0.2s;
+            text-decoration: none;
+        }
+
+        .switch-room-btn:hover {
+            opacity: 1;
+            color: #ffffff;
+            background: rgba(30, 41, 59, 0.95);
+            border-color: rgba(230, 98, 57, 0.4);
+        }
+    </style>
+<style>
+#demoBar{position:fixed;left:0;right:0;bottom:0;z-index:1040;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 16px;background:#0f172a;color:#cbd5e1;font-size:.85rem;font-family:Poppins,system-ui,sans-serif}
+#demoBar b{color:#fff}#demoBar .acts{display:flex;gap:6px;flex-shrink:0}
+#demoBar a,#demoBar button{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px solid #64748b;border-radius:8px;background:none;color:#fff;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+#demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
+#demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
+body{padding-bottom:52px!important}
+.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
+@media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
+</style>
+</head>
+
+<body>
+
+    <!-- Header Ruangan & Jam Live -->
+    <header class="display-header">
+        <div class="room-identity">
+            <div class="room-color-pill"></div>
+            <div>
+                <div class="room-name">Ruang Garuda</div>
+                <div class="room-sub">
+                    Jakarta • Lantai 1 • Kapasitas 12 orang                </div>
+            </div>
+        </div>
+
+        <div class="clock-box">
+            <div class="live-clock" id="liveClock">--:--:--</div>
+            <div class="live-date" id="liveDate">Memuat sistem...</div>
+        </div>
+    </header>
+
+    <!-- Body Layout -->
+    <main class="display-body">
+        <!-- Hero Panel: Status Real-Time -->
+        <section class="hero-panel available" id="heroPanel">
+            <div>
+                <div class="status-badge" id="statusBadge">
+                    <span class="pulse-dot"></span>
+                    <span id="statusText">MEMUAT SISTEM...</span>
+                </div>
+            </div>
+
+            <div class="hero-content">
+                <div class="hero-time" id="heroTime" style="display: none;">
+                    <i class="ti ti-clock"></i> <span id="heroTimeText">--:-- - --:-- WIB</span>
+                </div>
+                <div class="hero-title" id="heroTitle">Ruangan Tersedia</div>
+                <div class="hero-host" id="heroHost" style="display: none;">
+                    <i class="ti ti-user"></i> <span id="heroHostText">-</span>
+                </div>
+            </div>
+
+            <div class="hero-footer">
+                <div class="countdown-text" id="heroFooterText">
+                    Silakan gunakan ruangan atau pesan melalui portal E-Meeting.                </div>
+            </div>
+        </section>
+
+        <!-- Timeline Panel: Agenda Hari Ini -->
+        <section class="timeline-panel">
+            <div class="timeline-header">
+                <span><i class="ti ti-calendar-event me-1"></i> Agenda Hari Ini</span>
+                <span id="meetingCountBadge" style="font-size: 11px; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 9999px;">0 Sesi</span>
+            </div>
+            <div class="timeline-list" id="timelineList">
+                <div class="empty-timeline">
+                    <i class="ti ti-calendar-off" style="font-size: 32px; display: block; margin-bottom: 8px;"></i>
+                    Tidak Ada Jadwal Rapat Hari Ini                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Tombol Navigasi Mini Kiosk -->
+    <a href="./index.html" class="switch-room-btn" title="Ganti Ruangan">
+        <i class="ti ti-layout-grid"></i> Ganti Ruangan    </a>
+
+    <!-- Tombol Fullscreen Kiosk -->
+    <button type="button" class="fullscreen-btn" onclick="toggleFullScreen()">
+        <i class="ti ti-maximize"></i> Fullscreen
+    </button>
+
+    <script>
+        const roomId = DEMO.roomId;
+        const statusUrl = 'display/room/' + DEMO.roomId + '/status';
+
+        // Simpan ruangan terakhir yang dibuka di tablet ini
+        try {
+            localStorage.setItem('last_display_room_id', roomId);
+        } catch (e) {}
+
+        // 1. Update Jam Digital Real-Time Setiap Detik
+        function updateLiveClock() {
+            const now = new Date();
+            const timeStr = String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0') + ':' +
+                String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('liveClock').textContent = timeStr;
+
+            const isEnKiosk = false;
+            const days = isEnKiosk ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const months = isEnKiosk ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const dateStr = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+            document.getElementById('liveDate').textContent = dateStr;
+        }
+        setInterval(updateLiveClock, 1000);
+        updateLiveClock();
+
+        // 2. Fetch Live Room Status (AJAX Setiap 15 Detik)
+        async function fetchRoomStatus() {
+            try {
+                const response = await fetch(statusUrl);
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    renderRoomDisplay(data);
+                }
+            } catch (err) {
+                console.error('Error fetching room status:', err);
+            }
+        }
+
+        function renderRoomDisplay(data) {
+            const heroPanel = document.getElementById('heroPanel');
+            const statusText = document.getElementById('statusText');
+            const heroTitle = document.getElementById('heroTitle');
+            const heroTime = document.getElementById('heroTime');
+            const heroTimeText = document.getElementById('heroTimeText');
+            const heroHost = document.getElementById('heroHost');
+            const heroHostText = document.getElementById('heroHostText');
+            const heroFooterText = document.getElementById('heroFooterText');
+
+            if (data.is_occupied && data.current_meeting) {
+                // STATUS MERAH (OCCUPIED)
+                heroPanel.className = 'hero-panel occupied';
+                statusText.textContent = ("Sedang Digunakan").toUpperCase();
+                heroTitle.textContent = data.current_meeting.title || "Sedang Berlangsung";
+
+                const startStr = (data.current_meeting.start_time || '').substring(0, 5);
+                const endStr = (data.current_meeting.end_time || '').substring(0, 5);
+                heroTimeText.textContent = `${startStr} - ${endStr} WIB`;
+                heroTime.style.display = 'flex';
+
+                heroHostText.textContent = `${data.current_meeting.host_name || '-'} (${data.current_meeting.host_department || '-'})`;
+                heroHost.style.display = 'flex';
+
+                heroFooterText.innerHTML = `<i class="ti ti-hourglass me-1"></i> ${escapeHtml("Selesai:")} <strong>${escapeHtml(endStr)} WIB</strong>`;
+            } else {
+                // STATUS HIJAU (AVAILABLE)
+                heroPanel.className = 'hero-panel available';
+                statusText.textContent = ("Ruangan Tersedia").toUpperCase();
+                heroTitle.textContent = "Ruangan Siap Pakai";
+                heroTime.style.display = 'none';
+                heroHost.style.display = 'none';
+
+                if (data.next_meeting) {
+                    const nextStart = (data.next_meeting.start_time || '').substring(0, 5);
+                    const nextEnd = (data.next_meeting.end_time || '').substring(0, 5);
+                    heroFooterText.innerHTML = `<i class="ti ti-calendar me-1"></i> ${escapeHtml("Rapat berikutnya:")} <strong>${escapeHtml(nextStart)} - ${escapeHtml(nextEnd)} WIB</strong> ("${escapeHtml(data.next_meeting.title)}")`;
+                } else {
+                    heroFooterText.textContent = "Bebas digunakan sepanjang hari ini.";
+                }
+            }
+
+            // Render Timeline List
+            renderTimeline(data.upcoming || [], data.current_meeting);
+        }
+
+        function renderTimeline(upcoming, current) {
+            const timelineList = document.getElementById('timelineList');
+            const badgeCount = document.getElementById('meetingCountBadge');
+
+            let allMeetings = [];
+            if (current) {
+                allMeetings.push(Object.assign({}, current, {
+                    isCurrent: true
+                }));
+            }
+            if (upcoming && upcoming.length > 0) {
+                allMeetings = allMeetings.concat(upcoming);
+            }
+
+            badgeCount.textContent = `${allMeetings.length} ${"Sesi"}`;
+
+            if (allMeetings.length === 0) {
+                timelineList.innerHTML = `
+                    <div class="empty-timeline">
+                        <i class="ti ti-calendar-off" style="font-size: 32px; display: block; margin-bottom: 8px;"></i>
+                        ${escapeHtml("Tidak Ada Jadwal Rapat Hari Ini")}
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            allMeetings.forEach(m => {
+                const startStr = (m.start_time || '').substring(0, 5);
+                const endStr = (m.end_time || '').substring(0, 5);
+                const isActive = m.isCurrent ? 'active' : '';
+
+                html += `
+                    <div class="timeline-item ${isActive}">
+                        <div class="timeline-time">
+                            <i class="ti ti-clock"></i>
+                            <span>${escapeHtml(startStr)} - ${escapeHtml(endStr)} WIB</span>
+                            ${m.isCurrent ? `<span style="background: #ef4444; color: #fff; font-size: 9px; padding: 1px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase;">${escapeHtml("Sedang Berlangsung")}</span>` : ''}
+                        </div>
+                        <div class="timeline-item-title">${escapeHtml(m.title)}</div>
+                        <div class="timeline-host">
+                            <i class="ti ti-user me-1"></i>${escapeHtml(m.host_name || '-')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            timelineList.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {});
+            } else {
+                document.exitFullscreen().catch(err => {});
+            }
+        }
+
+        // Jalankan polling setiap 15 detik
+        fetchRoomStatus();
+        setInterval(fetchRoomStatus, 15000);
+    </script>
+</body>
+
+</html>

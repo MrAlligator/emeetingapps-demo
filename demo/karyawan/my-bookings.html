@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html data-demo="my-bookings" lang="en">
+
+<head>
+<script src="../data.js"></script>
+<script src="../demo.js"></script>
+    <meta charset="UTF-8" />
+    <title>Sistem E-Meeting - Nusantara Group</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-header" content="X-CSRF-TOKEN">
+    <meta name="csrf-token" content="1969379be4186e850d256e6e44efbb3e">
+    <link href="../assets/images/default-icon.svg" rel="icon">
+    <link rel="manifest" href="../assets/site.webmanifest">
+
+    <link rel="stylesheet" href="../assets/css/main.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script><script>DEMO.jq()</script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Global Same-Origin CSRF Header Protection for fetch() and jQuery $.ajax()
+        window.CSRF_HEADER = "";
+        window.CSRF_TOKEN = "";
+        (function() {
+            const unsafeMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+            const loginUrl = "../index.html";
+            const pingUrl = "notifications/unread-count";
+
+            // 401 = sesi habis. POST saat sesi habis ditolak CSRF lebih dulu (403), jadi pastikan lewat ping.
+            function checkSessionAlive(status) {
+                if (status === 401) {
+                    window.location.href = loginUrl;
+                    return;
+                }
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', pingUrl);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.onload = function() {
+                    if (xhr.status === 401) window.location.href = loginUrl;
+                };
+                xhr.send();
+            }
+            if (typeof window.fetch === 'function') {
+                const _origFetch = window.fetch.bind(window);
+                window.fetch = function(input, init) {
+                    init = init ? Object.assign({}, init) : {};
+                    const method = String(init.method || (input && input.method) || 'GET').toUpperCase();
+                    let sameOrigin = false;
+                    try {
+                        const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                        const target = new URL(rawUrl, window.location.href);
+                        sameOrigin = target.origin === window.location.origin;
+                        if (sameOrigin) {
+                            const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined) || {});
+                            if (unsafeMethods.includes(method) && window.CSRF_TOKEN && !headers.has(window.CSRF_HEADER)) {
+                                headers.set(window.CSRF_HEADER, window.CSRF_TOKEN);
+                            }
+                            if (!headers.has('X-Requested-With')) {
+                                headers.set('X-Requested-With', 'XMLHttpRequest');
+                            }
+                            init.headers = headers;
+                        }
+                    } catch (e) {}
+                    return _origFetch(input, init).then(function(res) {
+                        if (sameOrigin && (res.status === 401 || (res.status === 403 && unsafeMethods.includes(method)))) {
+                            checkSessionAlive(res.status);
+                        }
+                        return res;
+                    });
+                };
+            }
+            if (typeof window.jQuery !== 'undefined') {
+                window.jQuery(document).ajaxError(function(event, xhr, settings) {
+                    const method = String((settings && settings.type) || 'GET').toUpperCase();
+                    if (!settings.crossDomain && (xhr.status === 401 || (xhr.status === 403 && unsafeMethods.includes(method)))) {
+                        checkSessionAlive(xhr.status);
+                    }
+                });
+                window.jQuery.ajaxSetup({
+                    beforeSend: function(xhr, settings) {
+                        const method = String((settings && settings.type) || 'GET').toUpperCase();
+                        if (unsafeMethods.includes(method) && !settings.crossDomain && window.CSRF_TOKEN) {
+                            xhr.setRequestHeader(window.CSRF_HEADER, window.CSRF_TOKEN);
+                        }
+                    }
+                });
+            }
+        })();
+
+        // Cegah SweetAlert2 merusak tinggi/scroll Bootstrap Modal saat alert muncul & ditutup (terutama di Android)
+        if (typeof Swal !== 'undefined') {
+            const _origSwalFire = Swal.fire.bind(Swal);
+            Swal.fire = function(opts, ...rest) {
+                if (opts && typeof opts === 'object') {
+                    const hasOpenModal = !!document.querySelector('.modal.show');
+                    const userDidClose = opts.didClose;
+                    opts = Object.assign({
+                        heightAuto: false,
+                        scrollbarPadding: !hasOpenModal
+                    }, opts, {
+                        didClose: () => {
+                            if (typeof userDidClose === 'function') userDidClose();
+                            const openModal = document.querySelector('.modal.show');
+                            if (openModal) {
+                                document.body.classList.add('modal-open');
+                                document.body.style.overflow = 'hidden';
+                                openModal.scrollLeft = 0;
+                            }
+                        }
+                    });
+                }
+                return _origSwalFire(opts, ...rest);
+            };
+        }
+    </script>
+
+    <style>
+        /* Jaga agar SweetAlert2 & konten lebar tidak menyebabkan modal geser/terpotong di Android */
+        html.swal2-height-auto,
+        body.swal2-height-auto {
+            height: 100% !important;
+        }
+
+        .modal,
+        .modal-content,
+        .modal-body {
+            max-width: 100%;
+            overflow-x: hidden !important;
+        }
+
+        .modal-header {
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .modal-header > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        /* Pastikan modal-dialog-scrollable tetap bisa discroll saat .modal-content berisi <form> */
+        .modal-dialog-scrollable .modal-content > form {
+            display: flex;
+            flex-direction: column;
+            max-height: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .modal-dialog-scrollable .modal-body {
+            overflow-y: auto !important;
+            min-height: 0;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Custom tweaks to integrate FullCalendar and DataTables with InApp */
+        html {
+            height: 100%;
+        }
+
+        body {
+            min-height: 100%;
+            background-color: #f8fafc;
+            color: #171717;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .content {
+            background-color: #f8fafc;
+            min-height: 100vh;
+            padding-top: 60px;
+            padding-bottom: 75px !important;
+            /* Safe clearance so scrolling content is never blocked by fixed bottom bar */
+            margin-left: 240px;
+            transition: margin-left .3s;
+            box-sizing: border-box;
+        }
+
+        .content.full {
+            margin-left: 60px !important;
+        }
+
+        .footer {
+            position: fixed;
+            bottom: 0;
+            right: 0;
+            left: 240px;
+            z-index: 1020;
+            background-color: #ffffff;
+            border-top: 1px solid #e5e5e5;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.03);
+            transition: left .3s ease;
+        }
+
+        .footer.full {
+            left: 60px !important;
+        }
+
+        @media (max-width: 991.98px) {
+            .content {
+                margin-left: 0 !important;
+            }
+
+            .footer {
+                left: 0 !important;
+            }
+        }
+
+        .card {
+            border: 1px solid #e5e5e5;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            border-radius: 0.5rem;
+        }
+
+        .card-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .form-control,
+        .form-select {
+            border: 1px solid #e5e5e5;
+            border-radius: 0.375rem;
+            min-height: 40px;
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            border-color: #E66239;
+            box-shadow: 0 0 0 3px rgba(230, 98, 57, 0.15);
+        }
+
+        .btn-navy {
+            background-color: #E66239;
+            border-color: #E66239;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        .btn-navy:hover,
+        .btn-navy:focus {
+            background-color: #d45229;
+            border-color: #d45229;
+            color: #ffffff;
+        }
+
+        .btn-outline-custom {
+            border: 1px solid #e5e5e5;
+            background: #ffffff;
+            color: #404040;
+            font-weight: 500;
+        }
+
+        .btn-outline-custom:hover {
+            background: #f5f5f5;
+            color: #171717;
+            border-color: #d4d4d4;
+        }
+
+        /* FullCalendar in InApp */
+        .fc .fc-toolbar-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #171717;
+        }
+
+        .fc .fc-button-primary {
+            background-color: #ffffff;
+            color: #525252;
+            border: 1px solid #e5e5e5;
+            font-weight: 500;
+            font-size: 0.8rem;
+            box-shadow: none !important;
+        }
+
+        .fc .fc-button-primary:hover,
+        .fc .fc-button-primary.fc-button-active {
+            background-color: rgba(230, 98, 57, 0.095) !important;
+            color: #E66239 !important;
+            border-color: rgba(230, 98, 57, 0.3) !important;
+        }
+
+        .fc-event {
+            border-radius: 4px;
+            padding: 2px 5px;
+            font-size: 0.775rem;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Global Page Transition Loader Overlay */
+        .page-loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 999999;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+        }
+
+        .page-loader-overlay.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: all;
+        }
+
+        .loader-card {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            padding: 1.25rem 1.75rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 160px;
+        }
+
+        .loader-spinner-ring {
+            width: 38px;
+            height: 38px;
+            border: 3.5px solid rgba(230, 98, 57, 0.18);
+            border-top-color: #E66239;
+            border-radius: 50%;
+            animation: loaderRingSpin 0.75s linear infinite;
+            margin-bottom: 0.5rem;
+        }
+
+        @keyframes loaderRingSpin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+<style>
+#demoBar{position:fixed;left:0;right:0;bottom:0;z-index:1040;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 16px;background:#0f172a;color:#cbd5e1;font-size:.85rem;font-family:Poppins,system-ui,sans-serif}
+#demoBar b{color:#fff}#demoBar .acts{display:flex;gap:6px;flex-shrink:0}
+#demoBar a,#demoBar button{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border:1px solid #64748b;border-radius:8px;background:none;color:#fff;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+#demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
+#demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
+body{padding-bottom:52px!important}
+.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
+@media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
+</style>
+</head>
+
+<body>
+    <!-- Global Page Navigation Loader Overlay -->
+    <div id="pageLoader" class="page-loader-overlay">
+        <div class="loader-card loader-content text-center">
+            <div class="mb-2">
+                <img src="../assets/images/default-logo.svg" alt="Nusantara Group" style="max-height: 40px; object-fit: contain;">
+            </div>
+            <div class="loader-spinner-ring mb-2"></div>
+            <div class="loader-brand fw-bold mb-1" style="color: #E66239; letter-spacing: -0.01em; font-size: 0.95rem;">
+                Nusantara Group            </div>
+            <div class="loader-text text-secondary small" style="font-size: 0.75rem;">
+                Memuat sistem...            </div>
+        </div>
+    </div>
+
+    <div id="overlay" class="overlay"></div>
+
+    <style>
+    .dropdown-menu-notif {
+        width: 380px;
+        max-width: 92vw;
+        border-radius: 14px !important;
+        border: 1px solid rgba(0, 0, 0, 0.08) !important;
+        box-shadow: 0 12px 35px -4px rgba(0, 0, 0, 0.15), 0 4px 12px -2px rgba(0, 0, 0, 0.06) !important;
+        overflow: hidden;
+    }
+
+    .notif-item-link {
+        transition: background-color 0.15s ease-in-out;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .notif-item-link:hover {
+        background-color: #f8fafc !important;
+    }
+
+    .notif-item-unread {
+        background-color: rgba(230, 98, 57, 0.035) !important;
+    }
+
+    @media (max-width: 575.98px) {
+        .dropdown-menu-notif {
+            position: fixed !important;
+            inset: auto !important;
+            top: 54px !important;
+            left: 8px !important;
+            right: 8px !important;
+            width: auto !important;
+            max-width: none !important;
+            transform: none !important;
+            margin: 0 !important;
+            border-radius: 14px !important;
+            box-shadow: 0 12px 35px -4px rgba(0, 0, 0, 0.25) !important;
+            z-index: 1060 !important;
+        }
+    }
+</style>
+<!-- TOPBAR -->
+<nav id="topbar" class="navbar bg-white border-bottom fixed-top topbar px-3">
+    <button id="toggleBtn" class="d-none d-lg-inline-flex btn btn-light btn-icon btn-sm ">
+        <i class="ti ti-layout-sidebar-left-expand"></i>
+    </button>
+
+    <!-- MOBILE -->
+    <button id="mobileBtn" class="btn btn-light btn-icon btn-sm d-lg-none me-2">
+        <i class="ti ti-layout-sidebar-left-expand"></i>
+    </button>
+    <div class="ms-auto">
+        <!-- Navbar nav -->
+        <ul class="list-unstyled d-flex align-items-center mb-0 gap-1">
+            <!-- Pages link -->
+
+            <!-- Bell Notification Icon -->
+            <li class="dropdown me-1 position-relative">
+                <a class="position-relative btn-icon btn-sm btn-light btn rounded-circle d-inline-flex align-items-center justify-content-center"
+                    id="dropdownNotif" data-bs-toggle="dropdown" aria-expanded="false" href="#" role="button" title="Notifikasi" style="width: 34px; height: 34px;">
+                    <i class="ti ti-bell text-secondary fs-5"></i>
+                    <span id="topbarNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size: 0.65rem; padding: 0.25em 0.45em; margin-top: 6px; margin-left: -8px;">
+                        0
+                    </span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end dropdown-menu-notif shadow border-0 mt-2 p-0" aria-labelledby="dropdownNotif">
+                    <!-- Dropdown Header -->
+                    <div class="d-flex align-items-center justify-content-between px-3 py-2.5 border-bottom bg-white" style="min-height: 50px;">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar avatar-xs rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">
+                                <i class="ti ti-bell fs-6"></i>
+                            </div>
+                            <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.925rem;">Notifikasi</h6>
+                            <span id="topbarHeaderUnreadTag" class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 d-none" style="font-size: 0.65rem;">
+                                0 baru                            </span>
+                        </div>
+                        <a href="javascript:void(0)" id="topbarMarkAllRead" class="small text-decoration-none text-muted d-inline-flex align-items-center gap-1 flex-shrink-0 ms-2" style="font-size: 0.75rem;">
+                            <i class="ti ti-checks text-primary"></i> Tandai semua dibaca                        </a>
+                    </div>
+
+                    <!-- Dropdown List -->
+                    <ul class="list-unstyled p-0 m-0" id="topbarNotifList" style="max-height: 360px; overflow-y: auto;">
+                        <li class="p-4 text-center text-muted small">
+                            <span class="spinner-border spinner-border-sm me-2 text-primary"></span> Memuat sistem...                        </li>
+                    </ul>
+
+                    <!-- Dropdown Footer -->
+                    <div class="p-3 border-top bg-light bg-opacity-50 text-center">
+                        <a href="./inbox.html" class="btn btn-sm btn-light border text-primary fw-semibold w-100 py-1.5 d-flex align-items-center justify-content-center gap-2 rounded-3 shadow-xs" style="font-size: 0.825rem;">
+                            <span>Buka Kotak Masuk Lengkap</span>
+                            <i class="ti ti-arrow-right fs-6"></i>
+                        </a>
+                    </div>
+                </div>
+            </li>
+
+                        <li class="dropdown me-1">
+                <button class="btn btn-sm btn-light border d-inline-flex align-items-center gap-2 px-2.5 py-1.5 rounded-3" type="button" id="dropdownLang" data-bs-toggle="dropdown" aria-expanded="false" title="Pilih Bahasa">
+                                            <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480" style="vertical-align: middle;">
+                            <path fill="#e70011" d="M0 0h640v240H0z" />
+                            <path fill="#ffffff" d="M0 240h640v240H0z" />
+                        </svg>
+                        <span class="small fw-semibold text-dark">ID</span>
+                                        <i class="ti ti-chevron-down text-muted" style="font-size: 0.75rem;"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2 py-1" aria-labelledby="dropdownLang" style="min-width: 185px;">
+                    <li>
+                        <h6 class="dropdown-header small text-uppercase text-secondary" style="font-size: 0.65rem; letter-spacing: 0.05em;">Pilih Bahasa</h6>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-1.5 small d-flex align-items-center justify-content-between active fw-semibold" href="#">
+                            <span class="d-flex align-items-center gap-2">
+                                <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480">
+                                    <path fill="#e70011" d="M0 0h640v240H0z" />
+                                    <path fill="#ffffff" d="M0 240h640v240H0z" />
+                                </svg>
+                                <span>Bahasa Indonesia</span>
+                            </span>
+                                                            <i class="ti ti-check text-primary"></i>
+                                                    </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-1.5 small d-flex align-items-center justify-content-between " href="#demo-locked">
+                            <span class="d-flex align-items-center gap-2">
+                                <svg class="rounded-1 border shadow-xs flex-shrink-0" width="18" height="13" viewBox="0 0 640 480">
+                                    <path fill="#012169" d="M0 0h640v480H0z" />
+                                    <path fill="#FFF" d="m75 0 244 181L562 0h78v62L400 241l240 178v61h-80L320 301 81 480H0v-60l239-179L0 64V0h75z" />
+                                    <path fill="#C8102E" d="m424 288 216 159v33h-44L378 317l46-29zM640 0v10L443 156l-42-30L598 0h42zM0 480v-11L197 323l42 30L43 480H0zm0-480 219 163-42 31L0 42V0z" />
+                                    <path fill="#FFF" d="M240 0v480h160V0H240zM0 160v160h640V160H0z" />
+                                    <path fill="#C8102E" d="M0 192v96h640v-96H0zM272 0v480h96V0h-96z" />
+                                </svg>
+                                <span>English</span>
+                            </span>
+                                                    </a>
+                    </li>
+                </ul>
+            </li>
+
+            <!-- Dropdown -->
+            <li class="ms-3 dropdown">
+                <a href="#" role="button" id="dropdownUser" data-bs-toggle="dropdown" aria-expanded="false" class="d-inline-flex align-items-center">
+                    <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                                                            B                                            </div>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow-sm border" aria-labelledby="dropdownUser" style="min-width: 200px;">
+                    <div>
+                        <div class="d-flex gap-3 align-items-center border-dashed px-3 py-3">
+                            <div class="avatar avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center fw-bold overflow-hidden" style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                                                    B                                                            </div>
+                            <div>
+                                <h4 class="mb-0 small">Budi Santoso, S.Kom</h4>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle small d-inline-flex align-items-center gap-1 px-2 py-1" id="liveSyncBadge">
+                                    budi.santoso@demo.local                                </span>
+                            </div>
+                        </div>
+                        <div class="p-2 d-flex flex-column gap-1 small">
+                            <a href="#demo-locked" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center gap-2">
+                                <i class="ti ti-user-circle text-secondary fs-5"></i>
+                                <span>Profil Saya</span>
+                            </a>
+                            <a href="./inbox.html" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center justify-content-between">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="ti ti-mail text-secondary fs-5"></i>
+                                    <span>Kotak Masuk / Undangan</span>
+                                </span>
+                                <span class="badge bg-danger rounded-pill px-2 d-none" id="profileInboxBadge" style="font-size: 0.7rem;">0</span>
+                            </a>
+                            <a href="javascript:void(0)" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center justify-content-between text-muted">
+                                <span class="d-flex align-items-center gap-2">
+                                    <i class="ti ti-message text-secondary fs-5"></i>
+                                    <span>Diskusi Rapat</span>
+                                </span>
+                                <span class="badge bg-light text-secondary border" style="font-size: 0.65rem;">Segera</span>
+                            </a>
+                            <hr class="dropdown-divider my-1">
+                            <a href="../index.html" class="dropdown-item py-1.5 px-3 rounded-2 d-flex align-items-center gap-2 text-danger">
+                                <i class="ti ti-logout fs-5"></i>
+                                <span>Keluar Sistem</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>    <aside id="sidebar" class="sidebar">
+    <div class="logo-area">
+        <a href="./dashboard.html" class="d-inline-flex align-items-center">
+            <img src="../assets/images/default-icon.svg" alt="Nusantara Group" width="24" height="24" style="object-fit: contain;">
+            <span class="logo-text ms-2">
+                <img src="../assets/images/default-logo.svg" alt="Nusantara Group" style="max-height: 30px; max-width: 150px; object-fit: contain;">
+            </span>
+        </a>
+    </div>
+
+    <ul class="nav flex-column">
+                                                <li class="px-4 py-2">
+                <small class="nav-text">Menu Utama</small>
+            </li>
+                                            <li>
+                    <a class="nav-link " href="./dashboard.html">
+                        <i class="ti ti-home"></i>
+                        <span class="nav-text">Jadwal Ruangan</span>
+                    </a>
+                </li>
+                                            <li>
+                    <a class="nav-link active" href="./my-bookings.html">
+                        <i class="ti ti-bookmark"></i>
+                        <span class="nav-text">Rapat Saya</span>
+                    </a>
+                </li>
+                                            <li>
+                    <a class="nav-link " href="./tasks.html">
+                        <i class="ti ti-list-check"></i>
+                        <span class="nav-text">Task Saya</span>
+                    </a>
+                </li>
+                                                                                <li class="px-4 py-2">
+                <small class="nav-text">Akun</small>
+            </li>
+                                            <li>
+                    <a class="nav-link " href="#demo-locked">
+                        <i class="ti ti-user-circle"></i>
+                        <span class="nav-text">Profil Saya</span>
+                    </a>
+                </li>
+                            <li>
+        <a class="nav-link" href="javascript:void(0)">
+            <i class="ti ti-logout"></i>
+            <span class="nav-text">Keluar Sistem</span>
+        </a>
+    </li>
+</ul></aside>
+    <!-- MAIN CONTENT AREA -->
+    <main id="content" class="content py-10">
+        <div class="container-fluid">
+
+<style>
+    .btn-filter {
+        border: 1px solid #e2e8f0;
+        background-color: #ffffff;
+        color: #475569;
+        font-weight: 500;
+        font-size: 0.825rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 20px;
+        transition: all 0.15s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        white-space: nowrap;
+    }
+
+    .btn-filter:hover {
+        background-color: #f1f5f9;
+        color: #0f172a;
+    }
+
+    .btn-filter.active {
+        background-color: #E66239;
+        border-color: #E66239;
+        color: #ffffff !important;
+    }
+
+    .btn-filter.active .badge-count {
+        background-color: #ffffff !important;
+        color: #E66239 !important;
+        border: none !important;
+    }
+
+    .badge-count {
+        font-size: 0.7rem;
+        padding: 0.15rem 0.45rem;
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    /* Mobile Responsive Optimizations */
+    @media (max-width: 767.98px) {
+        #filterPills {
+            display: flex;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+        }
+
+        #filterPills .btn-filter {
+            padding: 0.3rem 0.6rem;
+            font-size: 0.75rem;
+        }
+
+        /* Remove double-card padding on mobile */
+        .card-custom-table {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .card-custom-table>.card-body {
+            padding: 0 !important;
+        }
+
+        /* Sembunyikan kontrol bawaan DataTables desktop di mobile */
+        .dataTables_wrapper .row:first-child,
+        .dataTables_wrapper .row:last-child {
+            display: none !important;
+        }
+
+        .desktop-table-view {
+            display: none !important;
+        }
+
+        #myBookingsCardsMobileWrapper {
+            display: block !important;
+        }
+    }
+
+    @media (min-width: 768px) {
+        .desktop-table-view {
+            display: block !important;
+        }
+
+        #myBookingsCardsMobileWrapper {
+            display: none !important;
+        }
+    }
+</style>
+
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 pt-1">
+    <div>
+        <h1 class="fs-5 fs-sm-4 fw-bold text-dark mb-0">Rapat Saya</h1>
+        <p class="text-secondary mb-0 small d-none d-sm-block">Riwayat seluruh rapat yang Anda selenggarakan maupun yang mengundang Anda.</p>
+    </div>
+    <div>
+                    <a href="./dashboard.html" class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 px-3 py-1 rounded-pill shadow-xs" style="white-space: nowrap;">
+                <i class="ti ti-plus fs-6"></i>
+                <span class="small fw-semibold">Booking Ruangan Baru</span>
+            </a>
+            </div>
+</div>
+
+<!-- Toolbar Filter Rapat -->
+<div class="card card-custom mb-3 shadow-xs border">
+    <div class="card-body p-3">
+        <!-- Baris 1: Filter Status / Pelaksanaan -->
+        <div class="d-flex flex-wrap gap-2 align-items-center" id="filterPills">
+            <button type="button" class="btn btn-filter active" data-filter="all" onclick="setTimingFilter('all', this)">
+                Semua Rapat <span class="badge bg-secondary text-white badge-count ms-1" id="countAll">0</span>
+            </button>
+            <button type="button" class="btn btn-filter" data-filter="pending_minutes" onclick="setTimingFilter('pending_minutes', this)">
+                <span style="color:#d97706; font-size:0.75rem;">&#9679;</span> Menunggu Notulensi                <span class="badge bg-warning-subtle text-warning border border-warning-subtle badge-count ms-1" id="countPendingMinutes">0</span>
+            </button>
+            <button type="button" class="btn btn-filter" data-filter="upcoming" onclick="setTimingFilter('upcoming', this)">
+                <span style="color:#059669; font-size:0.75rem;">&#9679;</span> Mendatang                <span class="badge bg-success-subtle text-success border border-success-subtle badge-count ms-1" id="countUpcoming">0</span>
+            </button>
+            <button type="button" class="btn btn-filter" data-filter="completed" onclick="setTimingFilter('completed', this)">
+                <span style="color:#64748b; font-size:0.75rem;">&#9679;</span> Selesai Resmi                <span class="badge bg-light text-secondary border badge-count ms-1" id="countCompleted">0</span>
+            </button>
+            <button type="button" class="btn btn-filter" data-filter="cancelled" onclick="setTimingFilter('cancelled', this)">
+                <span style="color:#dc2626; font-size:0.75rem;">&#9679;</span> Dibatalkan                <span class="badge bg-danger-subtle text-danger border border-danger-subtle badge-count ms-1" id="countCancelled">0</span>
+            </button>
+        </div>
+
+        <hr class="my-3 opacity-25">
+
+        <!-- Baris 2: Filter Peran, Ruangan & Reset -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap flex-fill">
+                <div style="min-width: 140px;" class="flex-fill flex-sm-grow-0">
+                    <select class="form-select form-select-sm" id="roleFilter" onchange="applyRoleFilter(this.value)">
+                        <option value="all">Semua Peran</option>
+                        <option value="host">Penyelenggara</option>
+                        <option value="participant">Peserta Undangan</option>
+                    </select>
+                </div>
+                <div style="min-width: 160px;" class="flex-fill flex-sm-grow-0">
+                    <select class="form-select form-select-sm" id="roomFilter" onchange="applyRoomFilter(this.value)">
+                        <option value="all">Semua Ruangan</option>
+                    </select>
+                </div>
+            </div>
+            <div class="ms-auto">
+                <button type="button" class="btn btn-light btn-sm text-secondary border rounded-3 px-3 py-1 d-inline-flex align-items-center gap-1" id="btnResetFilter" onclick="resetAllFilters()" title="Reset semua filter ke awal">
+                    <i class="ti ti-rotate-2"></i>
+                    <span>Reset</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Table Card -->
+<div class="card card-custom card-custom-table">
+    <div class="card-body p-3 p-md-4">
+        <!-- Desktop / Tablet Table View -->
+        <div class="table-responsive desktop-table-view">
+            <table id="myBookingsTable" class="table table-hover align-middle mb-0 w-100">
+                <thead class="table-light text-slate-700" style="font-size: 0.825rem; letter-spacing: 0.02em;">
+                    <tr>
+                        <th class="ps-3">KODE & TANGGAL</th>
+                        <th>WAKTU</th>
+                        <th>RUANGAN</th>
+                        <th>JUDUL & AGENDA</th>
+                        <th>PERAN ANDA</th>
+                        <th>STATUS</th>
+                        <th class="text-end pe-3">AKSI</th>
+                    </tr>
+                </thead>
+                <tbody style="font-size: 0.9rem;">
+                    <!-- Data loaded via DataTables AJAX -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Mobile Cards View (Android & Mobile Browsers) -->
+        <div id="myBookingsCardsMobileWrapper">
+            <!-- Mobile App-Style Search Bar -->
+            <div class="px-2 pt-2 pb-3">
+                <div class="input-group shadow-xs rounded-pill overflow-hidden border bg-white">
+                    <span class="input-group-text bg-white border-0 text-muted ps-3 pe-2">
+                        <i class="ti ti-search fs-5"></i>
+                    </span>
+                    <input type="text" class="form-control border-0 ps-1 shadow-none" id="mobileSearchBookingInput" placeholder="Cari data..." style="font-size: 0.875rem;">
+                    <button class="btn btn-white border-0 text-muted pe-3 d-none" type="button" id="btnMobileClearBookingSearch" onclick="clearMobileBookingSearch()">
+                        <i class="ti ti-x fs-6"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Cards Container -->
+            <div id="myBookingsCardsMobile"></div>
+
+            <!-- Load More Button -->
+            <div id="myBookingsCardsMobileLoadMore" class="d-none text-center pt-2 pb-4">
+                <button type="button" class="btn btn-light border text-secondary px-4 py-2 rounded-pill shadow-xs w-100 fw-semibold" style="font-size: 0.85rem;" onclick="loadMoreMobileBookings()">
+                    <i class="ti ti-chevron-down me-1"></i> <span id="myBookingsLoadMoreText">Muat Lebih Banyak</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pembatalan Rapat -->
+<div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form id="cancelForm" onsubmit="submitCancelForm(event)">
+                <input type="hidden" name="csrf_test_name" value="">                <input type="hidden" name="booking_id" id="cancelBookingId" value="">
+
+                <div class="modal-header border-bottom py-3 px-4 bg-white">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-circle bg-danger-subtle text-danger d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                            <i class="ti ti-calendar-cancel fs-5"></i>
+                        </div>
+                        <h5 class="modal-title fw-bold text-dark mb-0 fs-5" id="cancelModalLabel">Batalkan Jadwal Rapat</h5>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="mb-2 text-slate-800">
+                        Apakah Anda yakin ingin membatalkan rapat <strong id="cancelMeetingTitle" class="text-dark">-</strong> pada tanggal <span id="cancelMeetingDate" class="fw-semibold text-primary">-</span>?
+                    </p>
+                    <p class="small text-muted mb-3">
+                        Slot ruangan akan langsung dibebaskan dan seluruh peserta rapat akan diberitahu.                    </p>
+                    <div class="mb-2">
+                        <label for="cancelReason" class="form-label small fw-semibold text-dark">Alasan Pembatalan (Opsional)</label>
+                        <textarea class="form-control rounded-3" id="cancelReason" name="reason" rows="2" placeholder="Contoh: Ditunda ke minggu depan karena agenda mendadak..." style="font-size: 0.875rem;"></textarea>
+                    </div>
+                    <div class="form-check p-2 ps-4 mt-3 bg-warning-subtle bg-opacity-50 border border-warning-subtle rounded-3 d-none" id="cancelSeriesBox">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="cancel_series" value="1" id="cancelSeriesCheck">
+                        <label class="form-check-label small fw-semibold text-dark" for="cancelSeriesCheck">
+                            <i class="ti ti-repeat text-warning me-1"></i>Batalkan juga seluruh jadwal mendatang dalam rangkaian rapat rutin ini                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light bg-opacity-50 py-3 px-4">
+                    <button type="button" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 py-1" data-bs-dismiss="modal">Tutup</button>
+                    <button type="submit" class="btn btn-sm btn-danger rounded-pill px-3 py-1 shadow-xs" id="btnSubmitCancel">Ya, Batalkan Rapat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Meeting Tasks & Action Items -->
+<div class="modal fade" id="meetingTasksModal" tabindex="-1" aria-labelledby="meetingTasksModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom py-3 px-4 bg-white align-items-start">
+                <div class="pe-3">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2 fw-semibold d-inline-block" style="font-size: 0.725rem;">Action Items & Tugas</span>
+                    <h5 class="modal-title fw-bold text-dark mb-0 fs-5" id="taskModalMeetingTitle">-</h5>
+                </div>
+                <button type="button" class="btn-close ms-auto mt-1" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">Tugas Rapat</h6>
+                        <div class="text-secondary small" style="font-size:0.75rem;">Tugas dan tindak lanjut hasil pembahasan rapat.</div>
+                    </div>
+                                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs" id="btnToggleAddMeetingTask" onclick="toggleAddMeetingTaskCollapse()">
+                            <i class="ti ti-plus"></i> <span>Tambah Tugas</span>
+                        </button>
+                                    </div>
+
+                <!-- Form Tambah Task (Collapse) -->
+                <div class="collapse mb-3" id="collapseAddMeetingTask">
+                    <div class="card card-body bg-light bg-opacity-50 border rounded-3 p-3">
+                        <h6 class="fw-semibold small mb-2 text-dark">Form Tambah Task</h6>
+                        <form id="formAddMeetingTask" onsubmit="submitAddMeetingTask(event)">
+                            <input type="hidden" id="taskBookingId" name="booking_id" value="">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label for="taskAssigneeSelect" class="form-label small fw-medium mb-1">Pemangku Tugas <span class="text-danger">*</span></label>
+                                    <select class="form-select form-select-sm rounded-3" id="taskAssigneeSelect" name="assigned_to" required>
+                                        <!-- Dynamic options -->
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="taskDueDateInput" class="form-label small fw-medium mb-1">Tanggal Jatuh Tempo</label>
+                                    <input type="date" class="form-control form-control-sm rounded-3" id="taskDueDateInput" name="due_date">
+                                </div>
+                                <div class="col-12">
+                                    <label for="taskTitleInput" class="form-label small fw-medium mb-1">Tugas <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control form-control-sm rounded-3" id="taskTitleInput" name="title" placeholder="Masukkan Tugas" required maxlength="255">
+                                </div>
+                                <div class="col-12">
+                                    <label for="taskDescInput" class="form-label small fw-medium mb-1">Detail Tugas</label>
+                                    <textarea class="form-control form-control-sm rounded-3" id="taskDescInput" name="description" rows="2" placeholder="Jelaskan tugas yang dimaksud"></textarea>
+                                </div>
+                                <div class="col-12 text-end pt-1">
+                                    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 me-1" onclick="toggleAddMeetingTaskCollapse()">Batal</button>
+                                    <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 shadow-xs" id="btnSubmitAddMeetingTask">Simpan</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Task List Container -->
+                <div id="meetingTasksListContainer">
+                    <div class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                        Harap Tunggu...                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top bg-light bg-opacity-50 py-3 px-4">
+                <button type="button" class="btn btn-light btn-sm text-secondary border rounded-pill px-3 py-1 ms-auto" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Notulensi Rapat -->
+<div class="modal fade" id="notulensiModal" tabindex="-1" aria-labelledby="notulensiModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom py-3 px-4 bg-white align-items-start">
+                <div class="pe-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-semibold" id="notulensiModalRoomBadge" style="font-size: 0.725rem;">-</span>
+                        <span class="badge rounded-pill px-3 py-1 fw-semibold" id="notulensiModalStatusBadge" style="font-size: 0.725rem;">-</span>
+                    </div>
+                    <h5 class="modal-title fw-bold text-dark mb-0 fs-5" id="notulensiModalTitle">-</h5>
+                </div>
+                <button type="button" class="btn-close ms-auto mt-1" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="notulensiModalBody">
+                <div class="text-center py-5 text-muted">
+                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                    Memuat notulensi rapat...                </div>
+            </div>
+            <div class="modal-footer border-top bg-light bg-opacity-50 py-3 px-4">
+                <button type="button" class="btn btn-light btn-sm text-secondary border rounded-pill px-3 py-1 ms-auto" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+    const Toast = Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2500,
+        timerProgressBar: true
+    });
+    const canPrintSlip = false;
+    let myBookingsTable;
+    let currentTimingFilter = 'all'; // 'all', 'upcoming', 'completed', 'cancelled'
+    let currentRoleFilter = 'all'; // 'all', 'host', 'participant'
+    let currentRoomFilter = 'all'; // 'all', or specific room name
+    let mobileBookingLimit = 20;
+    let allFilteredBookings = [];
+    let totalFilteredBookings = 0;
+
+    // Di HP, kartu memuat satu halaman yang membesar tiap "Muat Lebih Banyak"
+    const isMobileBookings = window.matchMedia('(max-width: 767.98px)').matches;
+
+    function resetMobileBookingPage() {
+        mobileBookingLimit = 20;
+        if (isMobileBookings && myBookingsTable) myBookingsTable.page.len(mobileBookingLimit);
+    }
+
+    $(document).ready(function() {
+        initMyBookingsTable();
+    });
+
+    function initMyBookingsTable() {
+        myBookingsTable = $('#myBookingsTable').DataTable({
+            processing: true,
+            serverSide: true,
+            searchDelay: 400,
+            ajax: {
+                url: 'my-bookings/get_data',
+                type: 'GET',
+                data: function(d) {
+                    d.timing = currentTimingFilter;
+                    d.role = currentRoleFilter;
+                    d.room = currentRoomFilter;
+                    delete d.columns; // tidak dipakai server, memperpanjang URL
+                },
+                dataSrc: function(json) {
+                    if (json && json.data) {
+                        // Update badge counters
+                        if (json.counts) {
+                            $('#countAll').text(json.counts.all || 0);
+                            $('#countPendingMinutes').text(json.counts.pending_minutes || 0);
+                            $('#countUpcoming').text(json.counts.upcoming || 0);
+                            $('#countCompleted').text(json.counts.completed || 0);
+                            $('#countCancelled').text(json.counts.cancelled || 0);
+                        }
+
+                        // Populate room filter dropdown dynamically
+                        if (json.rooms && Array.isArray(json.rooms)) {
+                            const roomSelect = $('#roomFilter');
+                            const currentSelected = roomSelect.val();
+                            roomSelect.empty().append('<option value="all">Semua Ruangan</option>');
+                            json.rooms.forEach(r => {
+                                const selected = (r === currentSelected) ? 'selected' : '';
+                                roomSelect.append(`<option value="${escapeHtml(r)}" ${selected}>${escapeHtml(r)}</option>`);
+                            });
+                        }
+
+                        return json.data;
+                    }
+                    return [];
+                }
+            },
+            columns: [{
+                    data: null,
+                    className: 'ps-3',
+                    render: function(data, type, row) {
+                        return `<div>
+                            <span class="font-monospace fw-semibold small text-primary">${escapeHtml(row.booking_code)}</span>
+                            <div class="text-muted small">${formatDate(row.meeting_date)}</div>
+                        </div>`;
+                    }
+                },
+                {
+                    data: null,
+                    render: function(data, type, row) {
+                        const start = (row.start_time || '').substring(0, 5);
+                        const end = (row.end_time || '').substring(0, 5);
+                        return `<strong>${escapeHtml(start)}</strong> - ${escapeHtml(end)} WIB`;
+                    }
+                },
+                {
+                    data: null,
+                    render: function(data, type, row) {
+                        const color = row.color_code || '#2563eb';
+                        return `<div class="d-flex align-items-center gap-2">
+                            <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background-color:${escapeHtml(color)}; flex-shrink:0;"></span>
+                            <div>
+                                <div class="fw-semibold text-slate-900 d-flex align-items-center gap-1">
+                                    <span>${escapeHtml(row.room_name)}</span>
+                                    ${row.branch_name ? `<span class="badge bg-light text-secondary border" style="font-size:0.65rem;"><i class="ti ti-map-pin me-1"></i>${escapeHtml(row.branch_name)}</span>` : ''}
+                                </div>
+                                <div class="text-muted small" style="font-size: 0.75rem;">${escapeHtml(row.floor || '')}</div>
+                            </div>
+                        </div>`;
+                    }
+                },
+                {
+                    data: null,
+                    render: function(data, type, row) {
+                        const agenda = row.agenda ? escapeHtml(row.agenda) : '<em class="text-muted">Tidak ada catatan agenda</em>';
+                        const recBadge = getRecurrenceBadgeHtml(row);
+                        return `<div>
+                            <div class="fw-semibold text-slate-900 d-flex align-items-center flex-wrap gap-1"><span>${escapeHtml(row.title)}</span>${recBadge}</div>
+                            <div class="text-muted text-truncate small" style="max-width: 250px; font-size: 0.785rem;" title="${escapeHtml(row.agenda || '')}">${agenda}</div>
+                            <div class="text-muted small" style="font-size: 0.75rem;">Oleh: <strong>${escapeHtml(row.host_name)}</strong> (${escapeHtml(row.host_department || '-')})</div>
+                        </div>`;
+                    }
+                },
+                {
+                    data: 'user_role',
+                    render: function(role) {
+                        if (role === 'host') {
+                            return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Sebagai host</span>`;
+                        } else if (role === 'participant') {
+                            return `<span class="badge bg-light text-secondary border">Sebagai partisipan</span>`;
+                        } else {
+                            return `<span class="badge bg-light text-muted border">-</span>`;
+                        }
+                    }
+                },
+                {
+                    data: null,
+                    render: function(data, type, row) {
+                        if (row.status === 'cancelled') {
+                            let reasonHtml = '';
+                            if (row.cancel_reason) {
+                                reasonHtml = `<div class="text-muted small fst-italic text-truncate" style="max-width: 170px; font-size: 0.725rem;" title="${escapeHtml(row.cancel_reason)}">"${escapeHtml(row.cancel_reason)}"</div>`;
+                            }
+                            return `<div>
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rapat dibatalkan</span>
+                                ${reasonHtml}
+                            </div>`;
+                        } else if (row.status === 'completed' || row.timing_state === 'completed') {
+                            return `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="ti ti-check me-1"></i>Rapat sudah selesai</span>`;
+                        } else if (row.timing_state === 'pending_minutes') {
+                            return `<div>
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class="ti ti-alert-triangle me-1"></i>Rapat belum di selesaikan</span>
+                                <div class="text-secondary small" style="font-size:0.7rem;">Jam rapat sudah selesai</div>
+                            </div>`;
+                        } else if (row.timing_state === 'ongoing') {
+                            return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="ti ti-clock-play me-1"></i>Sedang Berlangsung</span>`;
+                        } else {
+                            return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Rapat mendatang</span>`;
+                        }
+                    }
+                },
+                {
+                    data: null,
+                    className: 'text-end pe-3',
+                    orderable: false,
+                    render: function(data, type, row) {
+                        let btns = [];
+                        if (row.status !== 'cancelled') {
+                            const hasNotulensi = !!(row.notulensi && row.notulensi.trim().length > 0);
+                            if (hasNotulensi) {
+                                btns.push(`<button type="button" class="btn btn-outline-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="Notulensi">
+                                    <i class="ti ti-notes"></i> Notulensi                                </button>`);
+                            } else if (row.can_submit_notulensi) {
+                                const btnClass = (row.timing_state === 'pending_minutes') ? 'btn-warning text-dark fw-semibold' : 'btn-outline-primary';
+                                btns.push(`<button type="button" class="btn ${btnClass} btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="Notulensi">
+                                    <i class="ti ti-edit"></i> Notulensi                                </button>`);
+                            } else {
+                                btns.push(`<button type="button" class="btn btn-light btn-sm text-secondary border py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="Notulensi">
+                                    <i class="ti ti-notes"></i> Notulensi                                </button>`);
+                            }
+
+                            btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openMeetingTasksModal(${row.id})" title="Task">
+                                <i class="ti ti-list-check"></i> Task                            </button>`);
+
+                            if (canPrintSlip) {
+                                btns.push(`<a href="#demo-locked/${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 shadow-2xs" title="${escapeHtml("Cetal Slip Pintu")}">
+                                    <i class="ti ti-printer"></i> <span>Slip</span>
+                                </a>`);
+                            }
+                        }
+                        if (row.can_edit) {
+                            btns.push(`<a href="./dashboard.html?edit_booking=${parseInt(row.id, 10)}" class="btn btn-outline-primary btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" title="${escapeHtml("Ubah Jadwal")}">
+                                <i class="ti ti-calendar-time"></i> ${escapeHtml("Ubah")}
+                            </a>`);
+                        }
+                        if (row.can_finish) {
+                            btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" title="Selesai">
+                                <i class="ti ti-player-stop"></i> Selesai                            </button>`);
+                        }
+                        if (row.can_cancel) {
+                            btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" data-recurring="${row.recurrence_group_id ? '1' : '0'}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date, this.dataset.recurring === '1')">
+                                Batalkan                            </button>`);
+                        }
+                        return btns.length > 0 ? `<div class="d-flex justify-content-end flex-wrap gap-1">${btns.join('')}</div>` : `<span class="text-muted small">-</span>`;
+                    }
+                }
+            ],
+            order: [],
+            pageLength: isMobileBookings ? mobileBookingLimit : 10,
+            lengthMenu: [
+                [10, 25, 50, 100],
+                ['10', '25', '50', '100']
+            ],
+            language: {
+                search: "_INPUT_",
+                searchPlaceholder: "Cari data...",
+                lengthMenu: "Tampilkan _MENU_ data",
+                info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+                infoEmpty: "Menampilkan 0 data",
+                infoFiltered: "(disaring dari _MAX_ total data)",
+                zeroRecords: "Tidak ada data yang cocok ditemukan",
+                paginate: {
+                    first: "Awal",
+                    last: "Akhir",
+                    next: "Selanjutnya",
+                    previous: "Sebelumnya"
+                }
+            },
+            drawCallback: function() {
+                $('.dataTables_paginate .pagination').addClass('pagination-sm mb-0');
+                $('.dataTables_length select').addClass('form-select form-select-sm d-inline-block w-auto');
+                $('.dataTables_filter input').addClass('form-control form-control-sm d-inline-block w-auto');
+
+                // Update mobile cards view on every filter, search, and page change
+                try {
+                    const api = this.api();
+                    allFilteredBookings = api.rows().data().toArray();
+                    totalFilteredBookings = api.page.info().recordsDisplay;
+                    renderMobileCards();
+                } catch (e) {
+                    console.debug('Mobile cards render error:', e);
+                }
+            }
+        });
+    }
+
+    // Render mobile cards synchronized with DataTables state
+    function renderMobileCards() {
+        const container = document.getElementById('myBookingsCardsMobile');
+        const loadMoreBox = document.getElementById('myBookingsCardsMobileLoadMore');
+        const loadMoreText = document.getElementById('myBookingsLoadMoreText');
+        if (!container) return;
+
+        const totalAvailable = totalFilteredBookings;
+        const items = allFilteredBookings.slice(0, mobileBookingLimit);
+
+        if (!items || items.length === 0) {
+            container.innerHTML = `
+                <div class="card border-0 bg-light py-5 text-center my-3 rounded-3">
+                    <div class="card-body">
+                        <i class="ti ti-calendar-off fs-1 text-muted opacity-50 mb-2"></i>
+                        <h6 class="fw-bold text-dark mb-1">Tidak ada data yang cocok ditemukan</h6>
+                        <p class="text-secondary small mb-0">Tidak ada jadwal rapat yang cocok dengan filter atau pencarian Anda.</p>
+                    </div>
+                </div>
+            `;
+            if (loadMoreBox) loadMoreBox.classList.add('d-none');
+            return;
+        }
+
+        let html = '';
+        items.forEach(row => {
+            const start = (row.start_time || '').substring(0, 5);
+            const end = (row.end_time || '').substring(0, 5);
+            const color = row.color_code || '#E66239';
+
+            // Role badge
+            let roleBadge = '';
+            if (row.user_role === 'host') {
+                roleBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">Sebagai host</span>`;
+            } else if (row.user_role === 'participant') {
+                roleBadge = `<span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">Sebagai partisipan</span>`;
+            } else {
+                roleBadge = `<span class="badge bg-light text-muted border" style="font-size: 0.7rem;">-</span>`;
+            }
+
+            // Status badge
+            let statusBadge = '';
+            if (row.status === 'cancelled') {
+                statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.68rem; padding: 0.3em 0.6em; white-space: nowrap;">Rapat dibatalkan</span>`;
+            } else if (row.status === 'completed' || row.timing_state === 'completed') {
+                statusBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem; padding: 0.3em 0.6em; white-space: nowrap;"><i class="ti ti-check me-1"></i>Rapat sudah selesai</span>`;
+            } else if (row.timing_state === 'pending_minutes') {
+                statusBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.68rem; padding: 0.3em 0.6em; white-space: nowrap;"><i class="ti ti-alert-triangle me-1"></i>Rapat belum di selesaikan</span>`;
+            } else if (row.timing_state === 'ongoing') {
+                statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 0.68rem; padding: 0.3em 0.6em; white-space: nowrap;"><i class="ti ti-clock-play me-1"></i>Sedang Berlangsung</span>`;
+            } else {
+                statusBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.68rem; padding: 0.3em 0.6em; white-space: nowrap;">Rapat mendatang</span>`;
+            }
+
+            // Action buttons
+            let btns = [];
+            if (row.status !== 'cancelled') {
+                const hasNotulensi = !!(row.notulensi && row.notulensi.trim().length > 0);
+                if (hasNotulensi) {
+                    btns.push(`<button type="button" class="btn btn-outline-success btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">
+                        <i class="ti ti-notes"></i> Notulensi                    </button>`);
+                } else if (row.can_submit_notulensi) {
+                    const btnClass = (row.timing_state === 'pending_minutes') ? 'btn-warning text-dark fw-semibold' : 'btn-outline-primary';
+                    btns.push(`<button type="button" class="btn ${btnClass} btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">
+                        <i class="ti ti-edit"></i> Notulensi                    </button>`);
+                } else {
+                    btns.push(`<button type="button" class="btn btn-light btn-sm text-secondary border py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">
+                        <i class="ti ti-notes"></i> Notulensi                    </button>`);
+                }
+
+                btns.push(`<button type="button" class="btn btn-outline-primary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openMeetingTasksModal(${row.id})" style="font-size: 0.775rem;">
+                    <i class="ti ti-list-check"></i> Task                </button>`);
+
+                if (canPrintSlip) {
+                    btns.push(`<a href="#demo-locked/${row.id}?auto=1" target="_blank" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-2xs" style="font-size: 0.775rem;" title="${escapeHtml("Cetal Slip Pintu")}">
+                        <i class="ti ti-printer"></i> <span>Slip</span>
+                    </a>`);
+                }
+            }
+            if (row.can_edit) {
+                btns.push(`<a href="./dashboard.html?edit_booking=${parseInt(row.id, 10)}" class="btn btn-outline-primary btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" style="font-size: 0.775rem;" title="${escapeHtml("Ubah Jadwal")}">
+                    <i class="ti ti-calendar-time"></i> ${escapeHtml("Ubah")}
+                </a>`);
+            }
+            if (row.can_finish) {
+                btns.push(`<button type="button" class="btn btn-outline-danger btn-sm py-1 px-3 rounded-pill d-inline-flex align-items-center gap-1" onclick="openNotulensiModal(${row.id})" style="font-size: 0.775rem;">
+                    <i class="ti ti-player-stop"></i> Selesai                </button>`);
+            }
+            if (row.can_cancel) {
+                btns.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-1 px-3 rounded-pill" data-title="${escapeHtml(row.title)}" data-date="${escapeHtml(row.meeting_date)}" data-recurring="${row.recurrence_group_id ? '1' : '0'}" onclick="openCancelModal(${parseInt(row.id, 10)}, this.dataset.title, this.dataset.date, this.dataset.recurring === '1')" style="font-size: 0.775rem;">
+                    Batalkan                </button>`);
+            }
+
+            let cancelReasonHtml = '';
+            if (row.status === 'cancelled' && row.cancel_reason) {
+                cancelReasonHtml = `
+                    <div class="mt-2 p-2 bg-danger-subtle bg-opacity-50 text-danger rounded small" style="font-size: 0.75rem;">
+                        <i class="ti ti-info-circle me-1"></i> Alasan: "${escapeHtml(row.cancel_reason)}"
+                    </div>
+                `;
+            }
+
+            html += `
+                <div class="card border shadow-xs mb-3 rounded-3 overflow-hidden bg-white">
+                    <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1" style="max-width: calc(100% - 110px);">
+                            <span style="display:inline-block; width:9px; height:9px; border-radius:50%; background-color:${escapeHtml(color)}; flex-shrink:0;"></span>
+                            <span class="fw-bold text-dark text-truncate" style="font-size: 0.85rem;" title="${escapeHtml(row.room_name)}">${escapeHtml(row.room_name)}</span>
+                            ${row.branch_name ? `<span class="badge bg-light text-secondary border px-2 py-1 flex-shrink-0" style="font-size: 0.65rem;">${escapeHtml(row.branch_name)}</span>` : ''}
+                        </div>
+                        <div class="flex-shrink-0 text-end">
+                            ${statusBadge}
+                        </div>
+                    </div>
+
+                    <div class="card-body p-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2 text-secondary" style="font-size: 0.775rem;">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="font-monospace fw-semibold text-primary">
+                                    <i class="ti ti-ticket opacity-75"></i> ${escapeHtml(row.booking_code)}
+                                </span>
+                                <span class="text-muted">&bull;</span>
+                                <span class="text-muted"><i class="ti ti-calendar me-1"></i>${formatDate(row.meeting_date)}</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-1 text-dark fw-medium ms-auto">
+                                <i class="ti ti-clock me-1 text-muted"></i> ${escapeHtml(start)} - ${escapeHtml(end)} WIB
+                            </div>
+                        </div>
+
+                        <h6 class="fw-bold text-dark mb-1 d-flex align-items-center flex-wrap gap-1" style="font-size: 0.925rem; line-height: 1.35;">
+                            <span>${escapeHtml(row.title)}</span>${getRecurrenceBadgeHtml(row)}
+                        </h6>
+
+                        ${row.agenda ? `<p class="text-secondary small mb-2" style="font-size: 0.8rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(row.agenda)}</p>` : ''}
+                        ${cancelReasonHtml}
+
+                        <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-light-subtle mt-2" style="font-size: 0.75rem;">
+                            <div class="text-muted text-truncate min-w-0 me-2">
+                                <i class="ti ti-user me-1 text-secondary"></i><strong class="text-dark">${escapeHtml(row.host_name)}</strong> <span class="opacity-75">(${escapeHtml(row.host_department || '-')})</span>
+                            </div>
+                            <div class="flex-shrink-0">
+                                ${roleBadge}
+                            </div>
+                        </div>
+                    </div>
+
+                    ${btns.length > 0 ? `
+                        <div class="card-footer bg-light bg-opacity-50 border-top py-2 px-3 d-flex flex-wrap justify-content-end gap-2">
+                            ${btns.join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+
+        if (loadMoreBox) {
+            if (totalAvailable > mobileBookingLimit) {
+                loadMoreBox.classList.remove('d-none');
+                if (loadMoreText) {
+                    loadMoreText.textContent = `${"Muat Lebih Banyak"} (${items.length} / ${totalAvailable})`;
+                }
+            } else {
+                loadMoreBox.classList.add('d-none');
+            }
+        }
+    }
+
+    function loadMoreMobileBookings() {
+        mobileBookingLimit += 20;
+        myBookingsTable.page.len(mobileBookingLimit).draw();
+    }
+
+    function clearMobileBookingSearch() {
+        const input = document.getElementById('mobileSearchBookingInput');
+        if (input) {
+            input.value = '';
+            $('#btnMobileClearBookingSearch').addClass('d-none');
+            resetMobileBookingPage();
+            if (myBookingsTable) {
+                myBookingsTable.search('').draw();
+            }
+        }
+    }
+
+    let mobileSearchTimer = null;
+    $(document).on('input', '#mobileSearchBookingInput', function() {
+        const query = this.value;
+        if (query.length > 0) {
+            $('#btnMobileClearBookingSearch').removeClass('d-none');
+        } else {
+            $('#btnMobileClearBookingSearch').addClass('d-none');
+        }
+        clearTimeout(mobileSearchTimer);
+        mobileSearchTimer = setTimeout(function() {
+            resetMobileBookingPage();
+            if (myBookingsTable) {
+                myBookingsTable.search(query).draw();
+            }
+        }, 400);
+    });
+
+    // Filter Trigger Handlers
+    function setTimingFilter(timing, btnElement) {
+        currentTimingFilter = timing;
+        resetMobileBookingPage();
+        $('#filterPills .btn-filter').removeClass('active');
+        $(btnElement).addClass('active');
+        myBookingsTable.draw();
+    }
+
+    function applyRoleFilter(role) {
+        currentRoleFilter = role;
+        resetMobileBookingPage();
+        myBookingsTable.draw();
+    }
+
+    function applyRoomFilter(room) {
+        currentRoomFilter = room;
+        resetMobileBookingPage();
+        myBookingsTable.draw();
+    }
+
+    function resetAllFilters() {
+        currentTimingFilter = 'all';
+        currentRoleFilter = 'all';
+        currentRoomFilter = 'all';
+        resetMobileBookingPage();
+
+        $('#filterPills .btn-filter').removeClass('active');
+        $('#filterPills [data-filter="all"]').addClass('active');
+
+        $('#roleFilter').val('all');
+        $('#roomFilter').val('all');
+
+        myBookingsTable.search('').draw();
+    }
+
+    const recurrenceRuleLabels = {
+        daily: "Rutin Harian",
+        weekdays: "Rutin Hari Kerja",
+        weekly: "Rutin Mingguan",
+        monthly: "Rutin Bulanan"    };
+
+    function getRecurrenceBadgeHtml(row) {
+        if (!row || !row.recurrence_group_id) return '';
+        const label = recurrenceRuleLabels[row.recurrence_rule] || "Rapat Rutin";
+        return `<span class="badge bg-info-subtle text-info border border-info-subtle fw-medium" style="font-size:0.65rem;"><i class="ti ti-repeat me-1"></i>${escapeHtml(label)}</span>`;
+    }
+
+    function openCancelModal(bookingId, title, date, isRecurring = false) {
+        document.getElementById('cancelBookingId').value = bookingId;
+        document.getElementById('cancelMeetingTitle').textContent = title;
+        document.getElementById('cancelMeetingDate').textContent = formatDate(date);
+        document.getElementById('cancelReason').value = '';
+        const seriesBox = document.getElementById('cancelSeriesBox');
+        const seriesCheck = document.getElementById('cancelSeriesCheck');
+        if (seriesCheck) seriesCheck.checked = false;
+        if (seriesBox) {
+            if (isRecurring) {
+                seriesBox.classList.remove('d-none');
+            } else {
+                seriesBox.classList.add('d-none');
+            }
+        }
+        const modal = new bootstrap.Modal(document.getElementById('cancelModal'));
+        modal.show();
+    }
+
+    function submitCancelForm(event) {
+        event.preventDefault();
+        const form = document.getElementById('cancelForm');
+        const formData = new FormData(form);
+        const btnSubmit = document.getElementById('btnSubmitCancel');
+
+        Swal.fire({
+            title: "Batalkan Jadwal Rapat",
+            text: "Slot ruangan akan langsung dibebaskan dan seluruh peserta rapat akan diberitahu.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: "Ya, Batalkan Rapat",
+            cancelButtonText: "Batal",
+            reverseButtons: true
+        }).then((result) => {
+            if (result.isConfirmed) {
+                btnSubmit.disabled = true;
+                btnSubmit.textContent = 'Memproses...';
+
+                fetch('my-bookings/cancel?format=json', {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        btnSubmit.disabled = false;
+                        btnSubmit.textContent = "Ya, Batalkan Rapat";
+
+                        if (data.success) {
+                            const modalEl = document.getElementById('cancelModal');
+                            const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                            if (modalInstance) {
+                                modalInstance.hide();
+                            }
+
+                            // Seamlessly reload DataTable!
+                            myBookingsTable.ajax.reload(null, false);
+
+                            Toast.fire({
+                                icon: 'success',
+                                title: data.message
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: "Gagal Membatalkan",
+                                text: data.message,
+                                confirmButtonColor: '#1e3a8a'
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        btnSubmit.disabled = false;
+                        btnSubmit.textContent = "Ya, Batalkan Rapat";
+                        console.error('Error cancelling booking:', err);
+                        Swal.fire({
+                            icon: 'error',
+                            title: "Kesalahan Sistem",
+                            text: "Terjadi kesalahan koneksi. Hubungi Tim Developer.",
+                            confirmButtonColor: '#1e3a8a'
+                        });
+                    });
+            }
+        });
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const isEnglish = false;
+        const months = isEnglish ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const d = parseInt(parts[2], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        const y = parts[0];
+        return `${d < 10 ? '0' + d : d} ${months[m] || parts[1]} ${y}`;
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    // ==========================================
+    // Meeting Tasks & Action Items Handlers
+    // ==========================================
+    const currentUserId = 2;
+    const canManageAllMeetings = false;
+    const canUpdateOwnMeetings = true;
+    const canUpdateTasks = true;
+    const canDeleteTasks = true;
+    const canDeleteAllMeetings = false;
+    let activeTaskBookingId = null;
+
+    function openMeetingTasksModal(bookingId) {
+        activeTaskBookingId = bookingId;
+        document.getElementById('taskBookingId').value = bookingId;
+
+        // Hide collapse if open
+        const collapseEl = document.getElementById('collapseAddMeetingTask');
+        if (collapseEl && collapseEl.classList.contains('show')) {
+            new bootstrap.Collapse(collapseEl, {
+                toggle: false
+            }).hide();
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('meetingTasksModal'));
+        modal.show();
+
+        loadMeetingTasks(bookingId);
+    }
+
+    function loadMeetingTasks(bookingId) {
+        const container = document.getElementById('meetingTasksListContainer');
+        container.innerHTML = `
+            <div class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                ${escapeHtml("Memuat daftar tugas")}
+            </div>
+        `;
+
+        fetch('tasks/by-booking/' + bookingId)
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    if (res.booking) {
+                        const dateFormatted = res.booking.meeting_date ? formatDate(res.booking.meeting_date) : '';
+                        const roomFormatted = res.booking.room_name ? (' - ' + res.booking.room_name) : '';
+                        document.getElementById('taskModalMeetingTitle').textContent = (res.booking.title || '-') + (dateFormatted ? (' (' + dateFormatted + roomFormatted + ')') : '');
+                    }
+                    populateMeetingTaskAssignees(res.assignees || []);
+                    renderMeetingTasks(res.tasks || [], res.can_manage);
+                } else {
+                    container.innerHTML = `<div class="alert alert-danger py-2 small">${escapeHtml(res.message || "Gagal memuat tugas.")}</div>`;
+                }
+            })
+            .catch(err => {
+                console.error('Error fetching tasks:', err);
+                container.innerHTML = "<div class='alert alert-danger py-2 small'>Terjadi kesalahan koneksi. Hubungi Tim Developer.</div>";
+            });
+    }
+
+    function populateMeetingTaskAssignees(assignees) {
+        const select = document.getElementById('taskAssigneeSelect');
+        select.innerHTML = `<option value="" disabled selected>-- ${escapeHtml("Pilih Peserta PIC")} --</option>`;
+        if (Array.isArray(assignees)) {
+            assignees.forEach(a => {
+                select.innerHTML += `<option value="${a.id}">${escapeHtml(a.full_name)} (${escapeHtml(a.department || '-')})</option>`;
+            });
+        }
+    }
+
+    function renderMeetingTasks(tasks, canManageMeeting) {
+        const container = document.getElementById('meetingTasksListContainer');
+
+        if (!tasks || tasks.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-4 text-muted bg-light rounded border">
+                    <i class="ti ti-checklist fs-2 d-block mb-1 text-secondary opacity-50"></i>
+                    <div class="small fw-medium">Belum ada tugas untuk rapat ini.</div>
+                    <div class="small text-secondary" style="font-size:0.75rem;">Gunakan tombol "+ Tambah Task" di atas untuk menugaskan action item kepada peserta.</div>
+                </div>
+            `;
+            return;
+        }
+
+        let html = '<div class="list-group list-group-flush border rounded">';
+        tasks.forEach(t => {
+            const isCompleted = (t.status === 'completed');
+            const isInProgress = (t.status === 'in_progress');
+
+            let statusPill = '';
+            if (isCompleted) {
+                statusPill = '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.7rem;"><i class="ti ti-check me-1"></i>Selesai</span>';
+            } else if (isInProgress) {
+                statusPill = '<span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size:0.7rem;"><i class="ti ti-loader me-1"></i>Sedang dikerjakan</span>';
+            } else {
+                statusPill = '<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:0.7rem;"><i class="ti ti-clock me-1"></i>Menunggu</span>';
+            }
+
+            const isAssignee = (currentUserId === parseInt(t.assigned_to));
+            const isCreator = (currentUserId === parseInt(t.created_by));
+            const canEdit = canUpdateTasks && (isAssignee || isCreator || canManageMeeting || canManageAllMeetings);
+            const canDel = canDeleteTasks && (isCreator || canManageMeeting || canDeleteAllMeetings || canManageAllMeetings);
+
+            let actionBtns = '';
+            if (canEdit) {
+                if (t.status === 'pending') {
+                    actionBtns = `
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="updateMeetingTaskStatus(${t.id}, 'in_progress')">Kerjakan</button>
+                        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="updateMeetingTaskStatus(${t.id}, 'completed')">Selesai</button>
+                    `;
+                } else if (t.status === 'in_progress') {
+                    actionBtns = `
+                        <button type="button" class="btn btn-success btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="updateMeetingTaskStatus(${t.id}, 'completed')">Selesai</button>
+                    `;
+                } else {
+                    actionBtns = `
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="updateMeetingTaskStatus(${t.id}, 'in_progress')">Buka Kembali</button>
+                    `;
+                }
+            }
+
+            if (canDel) {
+                actionBtns += `
+                    <button type="button" class="btn btn-light btn-sm text-danger py-0 px-1 ms-1" title="${escapeHtml("Hapus Task?")}" onclick="deleteMeetingTask(${t.id})">
+                        <i class="ti ti-trash"></i>
+                    </button>
+                `;
+            }
+
+            html += `
+                <div class="list-group-item p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-semibold text-dark ${isCompleted ? 'text-decoration-line-through text-muted' : ''}" style="font-size:0.875rem;">
+                                    ${escapeHtml(t.title)}
+                                </span>
+                                ${statusPill}
+                            </div>
+                            ${t.description ? `<div class="text-secondary small mb-1" style="font-size:0.785rem;">${escapeHtml(t.description)}</div>` : ''}
+                            <div class="d-flex flex-wrap align-items-center gap-2 text-secondary small" style="font-size:0.725rem;">
+                                <span><i class="ti ti-user me-1"></i>PIC: <strong>${escapeHtml(t.assignee_name)}</strong></span>
+                                ${t.due_date ? `<span>&bull; <i class="ti ti-calendar me-1"></i>Batas Waktu: <strong>${formatDate(t.due_date)}</strong></span>` : ''}
+                                <span>&bull; Dibuat oleh: ${escapeHtml(t.creator_name)}</span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            ${actionBtns}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+
+        container.innerHTML = html;
+    }
+
+    function toggleAddMeetingTaskCollapse() {
+        const el = document.getElementById('collapseAddMeetingTask');
+        const bsCollapse = bootstrap.Collapse.getOrCreateInstance(el);
+        bsCollapse.toggle();
+    }
+
+    function submitAddMeetingTask(event) {
+        event.preventDefault();
+        const form = document.getElementById('formAddMeetingTask');
+        const btn = document.getElementById('btnSubmitAddMeetingTask');
+
+        const formData = new FormData(form);
+        formData.append('csrf_test_name', '');
+
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
+        fetch('tasks/store', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                btn.disabled = false;
+                btn.textContent = 'Simpan Task';
+
+                if (res.status === 'success') {
+                    form.reset();
+                    toggleAddMeetingTaskCollapse();
+
+                    Toast.fire({
+                        icon: 'success',
+                        title: res.message || 'Tugas berhasil ditambahkan!'
+                    });
+
+                    if (activeTaskBookingId) {
+                        loadMeetingTasks(activeTaskBookingId);
+                    }
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: "Gagal menambah task",
+                        text: res.message || "Terjadi kesalahan validasi."                    });
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.textContent = 'Simpan Task';
+                console.error('Error adding task:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Kesalahan Sistem',
+                    text: "Terjadi kesalahan koneksi. Hubungi Tim Developer."
+                });
+            });
+    }
+
+    function updateMeetingTaskStatus(taskId, newStatus) {
+        const formData = new FormData();
+        formData.append('csrf_test_name', '');
+        formData.append('task_id', taskId);
+        formData.append('status', newStatus);
+
+        fetch('tasks/update-status', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success') {
+                    if (activeTaskBookingId) {
+                        loadMeetingTasks(activeTaskBookingId);
+                    }
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: "Gagal",
+                        text: res.message || "Gagal mengubah status"                    });
+                }
+            })
+            .catch(err => console.error('Error updating status:', err));
+    }
+
+    function deleteMeetingTask(taskId) {
+        Swal.fire({
+            title: "Hapus Task?",
+            text: "Tugas ini akan dihapus secara permanen dari daftar tindak lanjut rapat.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: "Hapus",
+            cancelButtonText: "Batal"        }).then((result) => {
+            if (result.isConfirmed) {
+                const formData = new FormData();
+                formData.append('csrf_test_name', '');
+                formData.append('task_id', taskId);
+
+                fetch('tasks/delete/' + taskId, {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        if (res.status === 'success') {
+                            if (activeTaskBookingId) {
+                                loadMeetingTasks(activeTaskBookingId);
+                            }
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: "Gagal menghapus tugas",
+                                text: res.message || "Gagal menghapus tugas"                            });
+                        }
+                    })
+                    .catch(err => console.error('Error deleting task:', err));
+            }
+        });
+    }
+
+    // ==========================================
+    // Meeting Minutes (Notulensi) Handlers
+    // ==========================================
+    let currentNotulensiBooking = null;
+
+    function openNotulensiModal(bookingId) {
+        currentNotulensiBooking = null;
+        const modalEl = document.getElementById('notulensiModal');
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+
+        loadNotulensiDetail(bookingId);
+    }
+
+    function loadNotulensiDetail(bookingId) {
+        const isEn = '0' === '1';
+        const bodyEl = document.getElementById('notulensiModalBody');
+        bodyEl.innerHTML = `
+            <div class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm text-primary me-2"></div>
+                Memuat data notulensi rapat...            </div>
+        `;
+
+        fetch('dashboard/detail/' + bookingId)
+            .then(res => res.json())
+            .then(res => {
+                if (res.status === 'success' && res.data) {
+                    const b = res.data;
+                    currentNotulensiBooking = b;
+
+                    // Header Info
+                    document.getElementById('notulensiModalRoomBadge').textContent = b.room_name + (b.branch_name ? ` (${b.branch_name})` : '');
+                    document.getElementById('notulensiModalTitle').textContent = b.title;
+
+                    const statusBadge = document.getElementById('notulensiModalStatusBadge');
+                    const hasNotulensi = !!(b.notulensi && b.notulensi.trim().length > 0);
+                    const canSubmit = (((currentUserId === parseInt(b.user_id) && canUpdateOwnMeetings) || canManageAllMeetings) && b.status !== 'cancelled');
+
+                    if (b.status === 'cancelled') {
+                        statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1 fw-semibold';
+                        statusBadge.innerHTML = '<i class="ti ti-x me-1"></i> Dibatalkan';
+                    } else if (b.status === 'completed' || hasNotulensi) {
+                        statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fw-semibold';
+                        statusBadge.innerHTML = '<i class="ti ti-check me-1"></i> Selesai';
+                    } else {
+                        statusBadge.className = 'badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-3 py-1 fw-semibold';
+                        statusBadge.innerHTML = '<i class="ti ti-alert-triangle me-1"></i> Menunggu Notulensi';
+                    }
+
+                    renderNotulensiModalBody(b, canSubmit, hasNotulensi);
+                } else {
+                    bodyEl.innerHTML = `<div class="alert alert-danger py-2 small">${escapeHtml(res.message || 'Gagal memuat notulensi.')}</div>`;
+                }
+            })
+            .catch(err => {
+                console.error('Error fetching notulensi:', err);
+                bodyEl.innerHTML = "<div class='alert alert-danger py-2 small'>Terjadi kesalahan koneksi. Hubungi Tim Developer.</div>";
+            });
+    }
+
+    function renderNotulensiModalBody(b, canSubmit, hasNotulensi) {
+        const bodyEl = document.getElementById('notulensiModalBody');
+        const isEn = '0' === '1';
+
+        let prepSection = '';
+        if (b.things_to_bring && b.things_to_bring.trim().length > 0) {
+            prepSection += `
+                <div class="card border border-warning-subtle bg-warning bg-opacity-10 rounded-3 mb-3">
+                    <div class="card-body py-2 px-3 d-flex align-items-start gap-2">
+                        <div class="rounded-circle bg-warning bg-opacity-25 text-warning-emphasis d-flex align-items-center justify-content-center flex-shrink-0 mt-1" style="width: 28px; height: 28px;">
+                            <i class="ti ti-briefcase fs-6"></i>
+                        </div>
+                        <div class="small">
+                            <strong class="text-dark d-block mb-1">Persiapan / Yang Perlu Dibawa Peserta:</strong>
+                            <span class="text-secondary" style="line-height: 1.45;">${escapeHtml(b.things_to_bring)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        if (b.attachment_file) {
+            const fileUrl = '#demo-locked/' + parseInt(b.id, 10);
+            prepSection += `
+                <div class="card border border-light-subtle rounded-3 mb-3 bg-white">
+                    <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2 text-truncate me-2">
+                            <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px;">
+                                <i class="ti ti-paperclip fs-6"></i>
+                            </div>
+                            <div class="text-truncate small">
+                                <span class="text-muted d-block" style="font-size: 0.7rem;">Lampiran Materi</span>
+                                <strong class="text-dark text-truncate">${escapeHtml(b.attachment_name || b.attachment_file)}</strong>
+                            </div>
+                        </div>
+                        <a href="${fileUrl}" target="_blank" download class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 text-nowrap" style="font-size: 0.775rem;">
+                            <i class="ti ti-download"></i> <span>Unduh</span>
+                        </a>
+                    </div>
+                </div>
+            `;
+        }
+
+        const metaHeader = `
+            <div class="card border border-light-subtle bg-light bg-opacity-50 rounded-3 mb-3">
+                <div class="card-body p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex flex-column gap-1">
+                            <div class="d-flex align-items-center gap-2 text-secondary small">
+                                <span class="d-inline-flex align-items-center gap-1 text-dark fw-medium">
+                                    <i class="ti ti-calendar text-primary"></i> ${formatDate(b.meeting_date)}
+                                </span>
+                                <span class="text-muted">&bull;</span>
+                                <span class="d-inline-flex align-items-center gap-1 text-dark fw-medium">
+                                    <i class="ti ti-clock text-primary"></i> ${escapeHtml((b.start_time || '').substring(0, 5))} - ${escapeHtml((b.end_time || '').substring(0, 5))} WIB
+                                </span>
+                            </div>
+                            <div class="d-flex align-items-center gap-1 text-secondary small">
+                                <i class="ti ti-user text-muted"></i>
+                                <span>Penyelenggara: <strong class="text-dark">${escapeHtml(b.host_name)}</strong> <span class="text-muted">(${escapeHtml(b.host_department || '-')})</span></span>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-white text-primary border font-monospace px-3 py-1 rounded-2 shadow-xs" style="font-size: 0.775rem;">
+                                <i class="ti ti-ticket me-1"></i>${escapeHtml(b.booking_code)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            ${prepSection}
+        `;
+
+        if (hasNotulensi) {
+            let formattedSubmittedAt = '';
+            if (b.notulensi_submitted_at) {
+                formattedSubmittedAt = escapeHtml(b.notulensi_submitted_at.substring(0, 16).replace('T', ' '));
+            }
+
+            bodyEl.innerHTML = metaHeader + `
+                <div id="viewMyMeetingsNotulensi">
+                    <div class="card border rounded-3 overflow-hidden mb-3 shadow-2xs">
+                        <div class="card-header bg-white border-bottom py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 0.725rem;">
+                                    <i class="ti ti-circle-check"></i> Notulensi Resmi                                </span>
+                                <span class="text-muted small" style="font-size: 0.75rem;">
+                                    Diserahkan oleh <strong class="text-dark">${escapeHtml(b.notulis_name || b.host_name)}</strong>
+                                    ${formattedSubmittedAt ? `&bull; ${formattedSubmittedAt}` : ''}
+                                </span>
+                            </div>
+                            ${canSubmit ? `
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-1 px-3 d-inline-flex align-items-center gap-1 ms-auto" style="font-size: 0.75rem;" onclick="toggleMyMeetingsEditNotulensi()">
+                                    <i class="ti ti-edit"></i> <span>Ubah Notulensi</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                        <div class="card-body p-3 bg-white">
+                            <div class="p-3 rounded-3 bg-light bg-opacity-50 border border-light-subtle text-dark" style="white-space: pre-wrap; font-size: 0.875rem; line-height: 1.65; min-height: 90px; border-left: 3px solid #10b981 !important;">${escapeHtml(b.notulensi)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                ${canSubmit ? `
+                    <div id="formMyMeetingsNotulensiWrapper" class="d-none">
+                        <div class="card border-primary border-opacity-25 bg-white rounded-3 mb-3 shadow-sm">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                                    <h6 class="fw-bold text-dark mb-0 small d-flex align-items-center gap-1">
+                                        <i class="ti ti-edit text-primary"></i> Perbarui Notulensi Rapat                                    </h6>
+                                    <button type="button" class="btn btn-sm btn-light border rounded-pill py-1 px-3" style="font-size: 0.75rem;" onclick="toggleMyMeetingsEditNotulensi()">Batal</button>
+                                </div>
+                                <form onsubmit="submitMyMeetingsNotulensi(event)">
+                                    <input type="hidden" name="booking_id" value="${b.id}">
+                                    <div class="mb-3">
+                                        <textarea class="form-control rounded-3" name="notulensi" rows="6" required style="font-size: 0.875rem; line-height: 1.5;">${escapeHtml(b.notulensi)}</textarea>
+                                    </div>
+                                    <div class="d-flex justify-content-end gap-2">
+                                        <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 py-1" onclick="toggleMyMeetingsEditNotulensi()">Batal</button>
+                                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs">
+                                            <i class="ti ti-device-floppy"></i> <span>Simpan Perubahan</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+        } else {
+            if (canSubmit) {
+                bodyEl.innerHTML = metaHeader + `
+                    <div class="card border-primary border-opacity-25 bg-white rounded-3 shadow-sm">
+                        <div class="card-body p-3">
+                            <div class="alert alert-warning border border-warning-subtle mb-3 p-3 rounded-3 small d-flex align-items-start gap-2">
+                                <i class="ti ti-alert-triangle text-warning fs-5 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    Sesi rapat ini belum memiliki notulensi resmi. Silakan isi rangkuman dan keputusan rapat di bawah ini untuk menyelesaikan status rapat.                                </div>
+                            </div>
+                            <form onsubmit="submitMyMeetingsNotulensi(event)">
+                                <input type="hidden" name="booking_id" value="${b.id}">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-dark mb-1">
+                                        Rangkuman Hasil, Keputusan & Notulensi Rapat <span class="text-danger">*</span>
+                                    </label>
+                                    <textarea class="form-control rounded-3" name="notulensi" rows="7" required placeholder="Contoh format notulensi:\n1. Pokok Pembahasan:\n   - ...\n2. Keputusan yang Disepakati:\n   - ...\n3. Catatan Tambahan:\n   - ..." style="font-size:0.875rem;"></textarea>
+                                </div>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                                    <span class="text-secondary small d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
+                                        <i class="ti ti-shield-check text-success"></i> Akan tercatat atas nama Anda sebagai notulis.                                    </span>
+                                    <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 shadow-xs">
+                                        <i class="ti ti-check"></i> <span>Simpan Notulensi & Selesaikan Rapat</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                `;
+            } else {
+                var rawNote = 'Penyelenggara rapat (<strong>________</strong>) atau Administrator belum menyerahkan notulensi.<br>Hasil keputusan rapat akan dapat dibaca di sini setelah diisi oleh penyelenggara.';
+                let useNote = rawNote.replaceAll("________", () => escapeHtml(b.host_name));
+                bodyEl.innerHTML = metaHeader + `
+                    <div class="text-center py-5 text-muted bg-light bg-opacity-50 rounded-3 border">
+                        <i class="ti ti-notes-off fs-1 d-block mb-2 text-secondary opacity-50"></i>
+                        <div class="fw-semibold text-dark small mb-1">Notulensi Belum Diisi</div>
+                        <div class="small text-secondary px-3" style="font-size:0.785rem;">
+                            ${useNote}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+    }
+
+    function toggleMyMeetingsEditNotulensi() {
+        const formEl = document.getElementById('formMyMeetingsNotulensiWrapper');
+        if (formEl) {
+            formEl.classList.toggle('d-none');
+        }
+    }
+
+    function submitMyMeetingsNotulensi(event) {
+        event.preventDefault();
+        const form = event.target;
+        const btn = form.querySelector('button[type="submit"]');
+        const formData = new FormData(form);
+        formData.append('csrf_test_name', '');
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+        }
+
+        fetch('my-bookings/submit-notulensi', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Simpan Notulensi';
+                }
+
+                if (res.status === 'success') {
+                    Toast.fire({
+                        icon: 'success',
+                        title: res.message || 'Notulensi berhasil disimpan!'
+                    });
+
+                    // Reload DataTables and refresh modal
+                    if (myBookingsTable) {
+                        myBookingsTable.ajax.reload(null, false);
+                    }
+                    if (currentNotulensiBooking && currentNotulensiBooking.id) {
+                        loadNotulensiDetail(currentNotulensiBooking.id);
+                    }
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Menyimpan Notulensi',
+                        text: res.message
+                    });
+                }
+            })
+            .catch(err => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = 'Simpan Notulensi';
+                }
+                console.error('Error submitting notulensi:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gangguan Jaringan',
+                    text: "Terjadi kesalahan koneksi. Hubungi Tim Developer."
+                });
+            });
+    }
+
+    // Finish meeting early handler
+    function finishMeetingEarly(bookingId, meetingTitle) {
+        var rawNote = 'Apakah Anda yakin ingin menyelesaikan rapat: <strong>_____</strong> sekarang?<br><br><span class="text-secondary small">Jam selesai rapat akan dimajukan ke saat ini dan ruangan langsung dibebaskan sehingga dapat digunakan oleh rekan kerja lainnya.</span>';
+        let useNote = rawNote.replaceAll("_____", escapeHtml(meetingTitle));
+        Swal.fire({
+            title: 'Selesaikan Rapat Lebih Awal?',
+            html: useNote,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: '<i class="ti ti-player-stop me-1"></i> Selesaikan',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                const formData = new FormData();
+                formData.append('csrf_test_name', '');
+                formData.append('booking_id', bookingId);
+
+                fetch('my-bookings/finish', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        if (res.status === 'success') {
+                            Toast.fire({
+                                icon: 'success',
+                                title: res.message
+                            });
+                            if (myBookingsTable) {
+                                myBookingsTable.ajax.reload(null, false);
+                            }
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: "Gagal",
+                                text: res.message || "Gagal Menyelesaikan Rapat"                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Error finishing booking:', err);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Kesalahan Sistem',
+                            text: "Terjadi kesalahan koneksi. Hubungi Tim Developer."
+                        });
+                    });
+            }
+        });
+    }
+
+    // Auto-refresh table every 20s if tab is visible
+    setInterval(() => {
+        if (document.visibilityState === 'visible' && myBookingsTable) {
+            myBookingsTable.ajax.reload(null, false);
+        }
+    }, 20000);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && myBookingsTable) {
+            myBookingsTable.ajax.reload(null, false);
+        }
+    });
+</script>
+
+        </div>
+    </main>
+
+    <!-- SIDEBAR & UI CONTROLLER SCRIPT -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const sidebar = document.getElementById("sidebar");
+            const content = document.getElementById("content");
+            const topbar = document.getElementById("topbar");
+            const toggleBtn = document.getElementById("toggleBtn");
+            const mobileBtn = document.getElementById("mobileBtn");
+            const overlay = document.getElementById("overlay");
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener("click", function() {
+                    sidebar && sidebar.classList.toggle("collapsed");
+                    content && content.classList.toggle("full");
+                    topbar && topbar.classList.toggle("full");
+                });
+            }
+
+            if (mobileBtn) {
+                mobileBtn.addEventListener("click", function() {
+                    sidebar && sidebar.classList.add("mobile-show");
+                    overlay && overlay.classList.add("show");
+                });
+            }
+
+            if (overlay) {
+                overlay.addEventListener("click", function() {
+                    sidebar && sidebar.classList.remove("mobile-show");
+                    overlay && overlay.classList.remove("show");
+                });
+            }
+
+            // Aktifkan link sidebar sesuai URL saat ini & auto-tutup drawer di HP saat diklik
+            const currentPath = window.location.pathname.split("/").pop() || "dashboard";
+            const navLinks = document.querySelectorAll(".sidebar .nav-link");
+            navLinks.forEach(function(link) {
+                const href = link.getAttribute("href") || "";
+                if (href.includes(currentPath)) {
+                    link.classList.add("active");
+                }
+
+                link.addEventListener("click", function() {
+                    if (window.innerWidth <= 991.98) {
+                        sidebar && sidebar.classList.remove("mobile-show");
+                        overlay && overlay.classList.remove("show");
+                    }
+                });
+            });
+        });
+    </script>
+    <!-- NOTIFICATIONS SYNC -->
+    <script>
+        window.BASE_URL = ".";
+        window.I18N_NOTIF = {"locale":"id-ID","new_unit":"baru","just_now":"Baru saja","minute_ago":"Menit lalu","hours_ago":"Jam lalu","yesterday":"Kemarin","days_ago":"Hari lalu","invitation":"Undangan","updated":"Jadwal Diubah","reminder":"Pengingat","tasks":"Task","notes":"Notulensi","cancelled":"Dibatalkan","loading":"Memuat notifikasi...","failed":"Gagal memuat notifikasi.","failed_conn":"Terjadi kesalahan koneksi. Hubungi Tim Developer.","empty":"Belum ada notifikasi baru.","notes2":"Semua undangan rapat dan tugas Anda akan muncul di sini."};
+    </script>
+    <script src="../assets/js/notifications.js"></script>
+
+    <!-- GLOBAL NAVIGATION OVERLAY CONTROLLER -->
+    <script>
+        (function() {
+            const loader = document.getElementById("pageLoader");
+            let loaderTimeout = null;
+            let safetyTimeout = null;
+
+            function showLoader() {
+                // Beri jeda kecil (120ms): jika respon server sekejap, loader tidak flicker
+                if (loaderTimeout) clearTimeout(loaderTimeout);
+                loaderTimeout = setTimeout(function() {
+                    if (loader) {
+                        loader.classList.add("active");
+                    }
+                }, 120);
+
+                // Timeout keselamatan: hilangkan overlay jika halaman tidak berpindah dalam 8 detik
+                if (safetyTimeout) clearTimeout(safetyTimeout);
+                safetyTimeout = setTimeout(hideLoader, 8000);
+            }
+
+            function hideLoader() {
+                if (loaderTimeout) clearTimeout(loaderTimeout);
+                if (safetyTimeout) clearTimeout(safetyTimeout);
+                if (loader) {
+                    loader.classList.remove("active");
+                }
+            }
+
+            // Expose fungsi ke window agar bisa dipanggil secara manual jika diperlukan
+            window.showPageLoader = showLoader;
+            window.hidePageLoader = hideLoader;
+
+            // Sembunyikan otomatis jika halaman dipulihkan dari cache browser (BFCache / Tombol Back)
+            window.addEventListener("pageshow", hideLoader);
+            window.addEventListener("load", hideLoader);
+
+            // Pasang event listener ke seluruh link navigasi internal
+            document.addEventListener("click", function(e) {
+                const link = e.target.closest("a");
+                if (!link) return;
+
+                // Abaikan klik dengan tombol khusus (Ctrl+klik / tab baru / klik tengah/kanan)
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                    return;
+                }
+
+                const href = link.getAttribute("href");
+                if (!href) return;
+
+                // Abaikan anchor dalam halaman, javascript:void, atau link kosong
+                if (href === "#" || href.startsWith("#") || href.startsWith("javascript:")) {
+                    return;
+                }
+
+                // Abaikan jika membuka tab baru atau mengunduh file
+                if (link.target === "_blank" || link.hasAttribute("download")) {
+                    return;
+                }
+
+                // Abaikan jika trigger Bootstrap modal/dropdown/collapse/offcanvas
+                if (link.hasAttribute("data-bs-toggle") || link.hasAttribute("data-bs-dismiss")) {
+                    return;
+                }
+
+                // Abaikan jika link diberi class khusus no-loader
+                if (link.classList.contains("no-loader")) {
+                    return;
+                }
+
+                // Pastikan masih dalam domain aplikasi yang sama
+                try {
+                    const targetUrl = new URL(link.href, window.location.href);
+                    if (targetUrl.origin !== window.location.origin) {
+                        return;
+                    }
+                    // Abaikan jika URL sama persis hanya beda hash (#)
+                    if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) {
+                        return;
+                    }
+                } catch (err) {
+                    return;
+                }
+
+                // Tampilkan overlay loading untuk mengunci layar
+                showLoader();
+            });
+
+            // Tangani submit form standar (non-AJAX)
+            document.addEventListener("submit", function(e) {
+                const form = e.target;
+                if (!form || form.classList.contains("no-loader") || form.target === "_blank") {
+                    return;
+                }
+                if (!e.defaultPrevented) {
+                    showLoader();
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>

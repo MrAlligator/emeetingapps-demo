@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coba demo E-Meeting</title>
+<link rel="icon" href="assets/images/default-icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;align-content:center;background:#0f172a;color:#cbd5e1;font:400 1rem/1.6 Poppins,system-ui,sans-serif;padding:32px 20px}
+main{width:min(720px,100%);margin:auto}
+h1{color:#fff;font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}
+p{margin:0 0 28px;max-width:56ch}
+ul{list-style:none;padding:0;margin:0;border-top:1px solid #334155}
+li a{display:grid;grid-template-columns:150px 1fr auto;gap:18px;align-items:center;min-height:76px;padding:14px 4px;border-bottom:1px solid #334155;color:#cbd5e1;text-decoration:none}
+li a:hover{background:#1e293b}
+li b{color:#fff;font-weight:600;font-size:1.1rem}
+li i{font-style:normal;color:#fff;font-weight:500;background:#c74a20;border-radius:8px;padding:8px 16px}
+.back{display:inline-block;margin-top:26px;color:#fff;padding:8px 0}
+:focus-visible{outline:3px solid #e66239;outline-offset:2px}
+@media(max-width:560px){li a{grid-template-columns:1fr auto;gap:4px 14px}li span{grid-column:1;grid-row:2}li i{grid-row:1/3}}
+</style>
+</head>
+<body>
+<main>
+<h1>Mau mencoba sebagai siapa?</h1>
+<p>Tidak perlu mendaftar. Data demo hanya tersimpan di browser ini, dan bisa diulang kapan saja.</p>
+<ul>
+<li><a href="karyawan/dashboard.html"><b>Karyawan</b><span>Booking ruangan, lihat undangan, dan kerjakan tugas.</span><i>Buka</i></a></li>
+<li><a href="admin/dashboard.html"><b>Admin</b><span>Lihat semua rapat, ubah jadwal, dan isi notulensi.</span><i>Buka</i></a></li>
+<li><a href="layar/index.html"><b>Layar kiosk</b><span>Status ruangan untuk tablet di depan pintu.</span><i>Buka</i></a></li>
+</ul>
+<a class="back" href="../index.html">Kembali ke halaman utama</a>
+</main>
+</body>
+</html>
