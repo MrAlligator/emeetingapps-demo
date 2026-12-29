@@ -1,7 +1,7 @@
 /* Demo E-Meeting tanpa server: menjawab permintaan halaman dengan data di localStorage. */
 (function () {
   'use strict';
-  const D = window.DEMO_DATA, KEY = 'emeeting-demo-v1';
+  const D = window.DEMO_DATA, KEY = 'emeeting-demo-v2', CHECKIN = 15, CHECKIN_EARLY = 10;
   const place = location.pathname.split('/').slice(-2)[0];
   const role = place === 'admin' ? 'admin' : 'karyawan';
   const me = role === 'admin' ? 1 : 2, isAdmin = role === 'admin';
@@ -12,6 +12,7 @@
   const time = () => new Date().toTimeString().slice(0, 8);
   const stamp = () => `${iso(new Date())} ${time()}`;
   const hhmm = s => String(s || '').slice(0, 5);
+  const toMin = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
   const mins = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
   const by = (list, id) => list.find(x => x.id === Number(id));
@@ -36,7 +37,9 @@
         start_time: a + ':00', end_time: b + ':00', status: done ? 'completed' : 'confirmed', cancel_reason: null, cancelled_at: null,
         notulensi: done ? 'Keputusan rapat sudah disepakati dan dibagikan ke peserta.' : null,
         notulensi_submitted_at: done ? `${date} ${b}:00` : null, notulensi_submitted_by: done ? user_id : null,
-        things_to_bring: null, attachment_file: null, attachment_name: null, recurrence_group_id: null, recurrence_rule: null, people
+        things_to_bring: null, attachment_file: null, attachment_name: null, recurrence_group_id: null, recurrence_rule: null, people,
+        // Rapat contoh yang batas check-in-nya sudah lewat dianggap sudah check-in agar tidak langsung dilepas
+        checked_in_at: !done && date === today && toMin(a) + CHECKIN <= cur ? `${date} ${a}:00` : null
       });
     });
     D.tasks.forEach((t, i) => s.tasks.push({
@@ -60,6 +63,7 @@
     try { raw = localStorage.getItem(KEY) || memory; } catch (e) { /* abaikan */ }
     try { DB = raw ? JSON.parse(raw) : null; } catch (e) { DB = null; }
     if (!DB || DB.day !== iso(new Date())) seed();
+    releaseNoShows();
   }
   function notify(ids, type, b, extra) {
     const room = by(D.rooms, b.room_id).name, when = `${b.meeting_date} jam ${hhmm(b.start_time)}`;
@@ -94,13 +98,29 @@
     const s = span(b), n = stamp();
     return s.to < n ? 'pending_minutes' : s.from <= n ? 'ongoing' : 'upcoming';
   }
+  function checkIn(b) {
+    const now = toMin(time()), start = toMin(b.start_time), end = toMin(b.end_time), limit = start + CHECKIN;
+    const open = (joined(b) || isAdmin) && b.status === 'confirmed' && !b.checked_in_at && b.meeting_date === iso(new Date()) && now >= start - CHECKIN_EARLY && now < end;
+    return { can_check_in: open, check_in_until: open && now < limit && limit < end ? mins(limit) : null };
+  }
+  function releaseNoShows() {
+    const today = iso(new Date()), now = toMin(time());
+    const list = DB.bookings.filter(b => b.status === 'confirmed' && !b.checked_in_at && b.meeting_date === today && toMin(b.start_time) + CHECKIN <= now && toMin(b.end_time) > now);
+    if (!list.length) return;
+    const reason = 'Tidak ada check-in';
+    list.forEach(b => {
+      Object.assign(b, { status: 'cancelled', cancel_reason: reason, cancelled_at: stamp() });
+      notify([b.user_id, ...b.people], 'meeting_cancelled', b, { reason });
+    });
+    save();
+  }
   function view(b) {
     const r = by(D.rooms, b.room_id), br = by(D.branches, r.branch_id), h = user(b.user_id), st = state(b), can = manage(b);
     return {
       ...b, room_name: r.name, room_code: r.code, room_floor: r.floor, floor: r.floor, capacity: r.capacity, color_code: r.color_code, room_color: r.color_code,
       branch_id: br.id, branch_name: br.name, branch_city: br.city, host_id: b.user_id, host_name: h.full_name, host_department: h.dept, host_position: h.pos,
       notulis_name: b.notulensi_submitted_by ? user(b.notulensi_submitted_by).full_name : null,
-      user_role: isHost(b) ? 'host' : b.people.includes(me) ? 'participant' : 'other', timing_state: st,
+      user_role: isHost(b) ? 'host' : b.people.includes(me) ? 'participant' : 'other', timing_state: st, ...checkIn(b),
       can_edit: can && (st === 'upcoming' || st === 'ongoing'), can_cancel: can && st === 'upcoming',
       can_finish: can && st === 'ongoing', can_submit_notulensi: can && (st === 'ongoing' || st === 'pending_minutes')
     };
@@ -221,6 +241,7 @@
       if (bad) return fail(409, bad);
       if (c) return fail(409, `Pemesanan gagal: slot waktu bentrok dengan ${clashText(c)}.`);
       const fresh = v.people.filter(u => u !== b.user_id), added = fresh.filter(u => !b.people.includes(u)), kept = fresh.filter(u => b.people.includes(u));
+      if (b.room_id !== v.room || b.meeting_date !== v.date || b.start_time !== v.a) b.checked_in_at = null;
       Object.assign(b, { room_id: v.room, title: v.title, agenda: v.agenda, things_to_bring: v.bring, meeting_date: v.date, start_time: v.a, end_time: v.b, people: fresh });
       const file = f.get('attachment_file');
       if (f.get('remove_attachment') === '1') b.attachment_file = b.attachment_name = null;
@@ -259,6 +280,14 @@
       list.forEach(x => Object.assign(x, { status: 'cancelled', cancel_reason: reason || null, cancelled_at: stamp() }));
       notify(b.people.concat(b.user_id).filter(u => u !== me), 'meeting_cancelled', b, { reason });
       return ok(list.length > 1 ? `${list.length} jadwal rapat rutin mendatang berhasil dibatalkan.` : 'Rapat dibatalkan');
+    },
+    'my-bookings/check-in': (q, f) => {
+      const b = by(DB.bookings, f.get('booking_id'));
+      if (!b) return fail(400, 'Rapat tidak ditemukan.');
+      if (!joined(b) && !isAdmin) return fail(400, 'Hanya penyelenggara atau peserta rapat yang dapat check-in.');
+      if (!checkIn(b).can_check_in) return fail(400, 'Check-in belum dibuka, sudah dilakukan, atau rapat sudah ditutup.');
+      b.checked_in_at = stamp();
+      return ok('Check-in berhasil. Ruangan tetap untuk rapat Anda.');
     },
     'tasks/my-tasks': () => {
       const list = DB.tasks.filter(t => t.assigned_to === me).map(taskView), n = s => list.filter(t => t.status === s).length;
@@ -370,10 +399,8 @@
       s.forEach(({ room, is_occupied, current_meeting: m }) => {
         const card = $(`.room-card[data-room-id="${room.id}"]`), badge = $('.room-status-badge', card);
         badge.className = 'room-status-badge ' + (is_occupied ? 'occupied' : 'available');
-        badge.innerHTML = `<span class="pulse-dot-sm"></span> ${is_occupied ? 'Digunakan' : 'Kosong'}`;
-        const title = $('.active-meeting-title', card), box = title && title.parentElement;
-        if (box) box.remove();
-        if (m) $('.room-meta-list', card).insertAdjacentHTML('beforebegin', `<div class="demo-active"><strong>${esc(m.title)}</strong><br>${hhmm(m.start_time)} - ${hhmm(m.end_time)} WIB</div>`);
+        badge.innerHTML = `<span class="pulse-dot-sm"></span> ${is_occupied ? 'Sedang Digunakan' : 'Kosong'}`;
+        if (m) $('.room-card-header', card).insertAdjacentHTML('afterend', `<div class="active-meeting-box"><div class="active-meeting-title" title="${esc(m.title)}"><i class="ti ti-calendar-event me-1"></i> ${esc(m.title)}</div><div class="active-meeting-time">${hhmm(m.start_time)} - ${hhmm(m.end_time)} WIB</div></div>`);
       });
       const n = $$('.stat-count'), used = s.filter(x => x.is_occupied).length;
       [s.length, s.length - used, used].forEach((v, i) => { n[i].textContent = v; });

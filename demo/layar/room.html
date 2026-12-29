@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ruang Garuda - Digital Door Display</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="../assets/lib/tabler-icons.css">
     <style>
         * {
             box-sizing: border-box;
@@ -353,7 +353,6 @@
 #demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
 #demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
 body{padding-bottom:52px!important}
-.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
 @media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
 </style>
 </head>
@@ -489,7 +488,7 @@ body{padding-bottom:52px!important}
                 heroTime.style.display = 'flex';
 
                 heroHostText.textContent = `${data.current_meeting.host_name || '-'} (${data.current_meeting.host_department || '-'})`;
-                heroHost.style.display = 'flex';
+                heroHost.style.display = data.current_meeting.host_name ? 'flex' : 'none';
 
                 heroFooterText.innerHTML = `<i class="ti ti-hourglass me-1"></i> ${escapeHtml("Selesai:")} <strong>${escapeHtml(endStr)} WIB</strong>`;
             } else {
@@ -553,9 +552,7 @@ body{padding-bottom:52px!important}
                             ${m.isCurrent ? `<span style="background: #ef4444; color: #fff; font-size: 9px; padding: 1px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase;">${escapeHtml("Sedang Berlangsung")}</span>` : ''}
                         </div>
                         <div class="timeline-item-title">${escapeHtml(m.title)}</div>
-                        <div class="timeline-host">
-                            <i class="ti ti-user me-1"></i>${escapeHtml(m.host_name || '-')}
-                        </div>
+                        ${m.host_name ? `<div class="timeline-host"><i class="ti ti-user me-1"></i>${escapeHtml(m.host_name)}</div>` : ''}
                     </div>
                 `;
             });

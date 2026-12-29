@@ -8,20 +8,19 @@
     <title>Sistem E-Meeting - Nusantara Group</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-header" content="X-CSRF-TOKEN">
-    <meta name="csrf-token" content="66d9a186b019bcd41313c87c4953eea9">
+    <meta name="csrf-token" content="627bac5aa514954891914cb8992798b2">
     <link href="../assets/images/default-icon.svg" rel="icon">
     <link rel="manifest" href="../assets/site.webmanifest">
 
     <link rel="stylesheet" href="../assets/css/main.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="../assets/lib/dataTables.bootstrap5.min.css">
 
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script><script>DEMO.jq()</script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="../assets/lib/jquery.min.js"></script><script>DEMO.jq()</script>
+    <script src="../assets/lib/bootstrap.bundle.min.js"></script>
+    <script src="../assets/lib/jquery.dataTables.min.js"></script>
+    <script src="../assets/lib/dataTables.bootstrap5.min.js"></script>
+    <script src="../assets/lib/fullcalendar.min.js"></script>
+    <script src="../assets/lib/sweetalert2.all.min.js"></script>
     <script>
         // Global Same-Origin CSRF Header Protection for fetch() and jQuery $.ajax()
         window.CSRF_HEADER = "";
@@ -355,7 +354,6 @@
 #demoBar .buy{background:#c74a20;border-color:#c74a20;font-weight:600}
 #demoBar :focus-visible{outline:3px solid #fff;outline-offset:1px}
 body{padding-bottom:52px!important}
-.demo-active{margin:0 0 12px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.16);font-size:.85rem}
 @media(max-width:700px){#demoBar{padding:6px 8px;font-size:.78rem}#demoBar .long,#demoBar>span:first-child{display:none}#demoBar .acts{width:100%;justify-content:space-between}#demoBar a,#demoBar button{padding:4px 9px}}
 </style>
 </head>
@@ -805,7 +803,7 @@ body{padding-bottom:52px!important}
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "66d9a186b019bcd41313c87c4953eea9"                        },
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "627bac5aa514954891914cb8992798b2"                        },
                         body: formData
                     })
                     .then(res => res.json())
@@ -821,7 +819,7 @@ body{padding-bottom:52px!important}
                                     method: 'POST',
                                     headers: {
                                         'X-Requested-With': 'XMLHttpRequest',
-                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "66d9a186b019bcd41313c87c4953eea9"                                    }
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "627bac5aa514954891914cb8992798b2"                                    }
                                 });
                                 const unreadTag = document.getElementById(`unread-tag-${notifId}`);
                                 if (unreadTag) unreadTag.remove();
@@ -863,7 +861,7 @@ body{padding-bottom:52px!important}
                         keepalive: true,
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "66d9a186b019bcd41313c87c4953eea9"                        }
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "627bac5aa514954891914cb8992798b2"                        }
                     })
                     .then(res => res.json())
                     .then(data => {
@@ -894,7 +892,7 @@ body{padding-bottom:52px!important}
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "66d9a186b019bcd41313c87c4953eea9"                        }
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "627bac5aa514954891914cb8992798b2"                        }
                     })
                     .then(res => res.json())
                     .then(data => {
@@ -923,7 +921,7 @@ body{padding-bottom:52px!important}
                         method: 'POST',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
-                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "66d9a186b019bcd41313c87c4953eea9"                        }
+                            [window.CSRF_HEADER || 'X-CSRF-TOKEN']: window.CSRF_TOKEN || "627bac5aa514954891914cb8992798b2"                        }
                     })
                     .then(res => res.json())
                     .then(data => {

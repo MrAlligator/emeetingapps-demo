@@ -8,7 +8,7 @@ Halaman preview dan demo interaktif untuk aplikasi **E-Meeting** (booking ruang 
 
 Demo berjalan sepenuhnya di browser tanpa server maupun database (data contoh tersimpan di `localStorage` dan dapat di-reset kapan saja lewat tombol **Ulangi** pada bilah demo):
 
-- **Karyawan** (`demo/karyawan/dashboard.html`) — booking ruang rapat dengan deteksi bentrok jadwal, melihat undangan, dan memperbarui status tugas.
+- **Karyawan** (`demo/karyawan/dashboard.html`) — booking ruang rapat dengan deteksi bentrok jadwal, melihat undangan, check-in rapat, dan memperbarui status tugas. Rapat yang tidak di-check-in dalam 15 menit setelah mulai dibatalkan otomatis dan ruangannya bebas lagi.
 - **Admin** (`demo/admin/dashboard.html`) — mengelola seluruh jadwal rapat, mengubah jadwal, dan mengisi notulensi.
 - **Layar Kiosk** (`demo/layar/index.html`) — tampilan status ruangan (tersedia / digunakan) untuk tablet atau TV di depan pintu ruang rapat.
 

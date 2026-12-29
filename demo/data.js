@@ -19,7 +19,8 @@ window.DEMO_DATA = {
     [2,5,'Pelatihan Keselamatan Kerja','Materi K3 untuk koordinator',1,'13:30','15:00',[7,6,2]],
     [4,7,'Rencana Distribusi','Kapasitas armada dan gudang',5,'09:00','10:30',[1,8]],
     [3,1,'Townhall Perusahaan','Pencapaian dan arah berikutnya',6,'14:00','16:00',[2,3,4,5,6,7,8]],
-    [8,6,'Presentasi Agensi Kreatif','Tiga konsep utama',5,'13:00','14:30',[1,3]]
+    [8,6,'Presentasi Agensi Kreatif','Tiga konsep utama',5,'13:00','14:30',[1,3]],
+    [3,1,'Koordinasi Proyek Mingguan','Pembagian pekerjaan minggu ini',0,40,100,[2,5]]
   ],
   // [rapat, penanggung jawab, judul, keterangan, selisih hari tenggat, status]
   tasks: [
